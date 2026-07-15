@@ -1,0 +1,37 @@
+# Godot 4+ specific ignores
+.godot/
+.android/
+*.translation
+.mono/
+
+# Imported assets (auto-regenerated from source .png/.tres/.vis etc.)
+#.import/        # 4.x'te artık .import/ yok; ama bazı eklentiler kullanabilir
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+*~
+
+# Mono / C# (ileride C# geçilirse)
+obj/
+bin/
+
+# Build çıktıları
+export/
+builds/
+*.apk
+*.aab
+*.ipa
+
+# Local env
+.env
+.env.local
+
+# Loglar
+*.log
+
+# Geçici editör dosyaları
+*.tmp
+__debug*/
