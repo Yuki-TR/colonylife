@@ -40,7 +40,7 @@ func _init() -> void:
 	await physics_frame
 	var tm = game.time_manager
 	assert(tm.get_time_scale() == 0.0, "Pause'da time_scale 0 olmali")
-	assert(game.colonists[0].game_time_scale == 0.0, "Kolonist olcegi 0 olmali")
+	assert(game.colonists[0].simulation_delta == 0.0, "Pause'da kolonist kalp atisi 0 olmali (TD-27)")
 	print("[OK] HUD hiz sinyali -> TimeManager + kolonist olcegi")
 
 	# 4) Hiz: 2x

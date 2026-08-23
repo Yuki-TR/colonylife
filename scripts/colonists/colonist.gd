@@ -28,8 +28,13 @@ const SLEEP_RATE: float = 20.0  # saniyede artan rest
 
 @export var move_speed: float = 96.0
 @export var display_name: String = "Settler"
-# TimeManager çarpanı; game her frame yazar. 0 = pause (her şey donar).
-@export var game_time_scale: float = 1.0
+# TD-27/A05: simülasyon kalp atışı game'den gelir (TimeManager ölçekli dt; pause=0).
+# Gece çarpanı ARTIK TEK ALANA bağlanmaz: yalnızca İŞ verimliliği yavaşlar;
+# ihtiyaç/hareket/savaş gece tam hızda akar.
+@export var simulation_delta: float = 0.0        # ölçekli dt (saniye)
+@export var work_speed_modifier: float = 1.0     # gece ~0.7, şafak 0.85, gündüz 1.0
+@export var move_speed_modifier: float = 1.0
+@export var need_rate_modifier: float = 1.0
 @export var body_color: Color = Color(0.95, 0.85, 0.80)
 @export var outline_color: Color = Color(0.18, 0.18, 0.22)
 @export var eye_color: Color = Color(0.05, 0.05, 0.05)
@@ -42,6 +47,16 @@ var selected: bool = false
 var current_job: Job = null
 var needs: ColonistNeeds = ColonistNeeds.new()
 var carried_item: Dictionary = {}  # {"id": StringName, "amount": int}
+
+# Kalici kimlik (save v2): game'deki tekil sayactan alinir; save/load ve ilerideki
+# aile/iliski sistemleri bu id uzerinden calisir (TD-26).
+var colonist_id: int = 0
+
+# Gelecek sistemler icin veri slotlari (save v2 tasiyor; simdilik etkisiz):
+# - traits: J-milestone ozellikleri (&"hardworking" gibi)
+# - skills: beceri_id -> {"level": int, "xp": float} (Milestone C is skorlamasi)
+var traits: Array[StringName] = []
+var skills: Dictionary = {}
 
 # FAZ 6: savas
 const HP_MAX := 100.0
@@ -255,15 +270,17 @@ func _finish_personal_action() -> void:
 
 
 func _physics_process(delta: float) -> void:
-	var dt: float = delta * game_time_scale
+	# TD-27: delta artık game_time_scale ile ÇARPILMAZ; ölçekli kalp atışı
+	# simulation_delta olarak gelir. Modifier'lar yalnızca kendi alanına girer.
+	var dt: float = simulation_delta
 	if dt <= 0.0:
 		return
 
-	needs.tick(dt)
+	needs.tick(dt * need_rate_modifier)
 
 	if state == State.WORKING:
 		if current_job != null:
-			var done := current_job.tick_work(dt)
+			var done := current_job.tick_work(dt * work_speed_modifier)
 			queue_redraw()
 			if done:
 				finish_work()
@@ -272,9 +289,9 @@ func _physics_process(delta: float) -> void:
 	if state == State.EATING or state == State.SLEEPING:
 		_action_elapsed += dt
 		if state == State.EATING:
-			needs.eat(EAT_RATE * dt)
+			needs.eat(EAT_RATE * dt * need_rate_modifier)
 		else:
-			needs.sleep(SLEEP_RATE * dt)
+			needs.sleep(SLEEP_RATE * dt * need_rate_modifier)
 		queue_redraw()
 		if _action_elapsed >= _action_duration:
 			_finish_personal_action()
@@ -314,7 +331,7 @@ func _physics_process(delta: float) -> void:
 		_seg_progress = 0.0
 		return
 
-	var step: float = move_speed * dt
+	var step: float = move_speed * dt * move_speed_modifier
 	_seg_progress += step
 
 	# yürüme animasyonu (2 kare zıplama)

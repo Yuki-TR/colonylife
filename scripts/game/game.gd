@@ -1,4 +1,4 @@
-﻿extends Node2D
+extends Node2D
 
 enum InputMode {
 	NORMAL,
@@ -113,10 +113,6 @@ func _ready() -> void:
 	mobile_hud.speed_selected.connect(_on_hud_speed)
 	mobile_hud.mode_selected.connect(_on_hud_mode)
 	mobile_hud.building_selected.connect(_on_hud_building)
-	mobile_hud.set_speed_ui(time_manager.get_speed())
-	mobile_hud.set_mode_ui(input_mode)
-	mobile_hud.set_building_ui(selected_building_id)
-	mobile_hud.set_build_row_visible(input_mode == InputMode.DESIGNATE_BUILD)
 
 	if not camera.is_inside_tree():
 		await get_tree().process_frame
@@ -131,8 +127,15 @@ func _ready() -> void:
 	# oldugu yerde OYNANABILIR zoom (RimWorld acilisi). Keşif tekerlek/pinch ile.
 	camera_ctrl.set_default_zoom(1.0)
 
+	# TD-23: kurulumlar bir kez; sonrasinda yalnizca refresh cagrilir.
+	_setup_overlay_once()
+	_setup_ui_once()
+	_connect_signals_once()
+	_setup_dev_qa_once()
+
 	_update_time_label()
-	_update_mode_label()
+	_update_resource_label()
+	_refresh_ui_state()
 
 
 const COLONIST_COUNT := 3
@@ -158,9 +161,14 @@ var clock_label: Label = null
 var _last_spawn_cell := Vector2i.ZERO
 
 # === FAZ 4: KAYIT / YUKLEME ===
-const SAVE_VERSION := 1
+const SAVE_VERSION := 2
 const AUTOSAVE_PERIOD := 60.0   # oyun-saniyesi
-const SAVE_DIR := "res://saves/"
+# TD-22/A04: kayit dizini TEK dogruluk noktasi user:// (mobilde yazilabilir tek yer).
+# main_menu.gd de ayni sabiti kullanir; res://saves/ SADECE eski PC kayitlari icin.
+const SAVE_DIR := "user://saves/"
+
+# Kalici kolonist kimligi (save v2): her spawn tekil sayac alir; load'da kayittan okunur.
+var _next_colonist_id: int = 1
 
 # oyuncunun dunyada degistirdikleri (seed ile yeniden uretim + farklar)
 var removed_object_cells: Array[Vector2i] = []   # kesilen/kirilan agac-tas-cali
@@ -206,14 +214,16 @@ func _spawn_colonists() -> void:
 		var cell := _free_cell_near(_last_spawn_cell, i)
 		var nm := NameGenerator.pick_unique(name_rng, taken)
 		taken.append(nm)
-		_spawn_colonist(nm, BODY_COLORS[i % BODY_COLORS.size()], cell)
+		var c := _spawn_colonist(nm, BODY_COLORS[i % BODY_COLORS.size()], cell)
+		c.brave = (randi() % 100) < 35   # %35 savasmaya yatkin (yalniz YENI oyun)
 
 
 func _spawn_colonist(display_name: String, color: Color, cell: Vector2i) -> Colonist:
 	var c := Colonist.new()
 	c.display_name = display_name
 	c.body_color = color
-	c.brave = (randi() % 100) < 35   # %35 savasmaya yatkin
+	c.colonist_id = _next_colonist_id   # TD-26: kalici kimlik
+	_next_colonist_id += 1
 	c.initialize(world, cell)
 	c.add_to_group("colonists")
 	colonists_root.add_child(c)
@@ -241,6 +251,7 @@ func _spawn_migrant() -> void:
 	rng.randomize()
 	var nm := NameGenerator.pick_unique(rng, taken)
 	var c2 := _spawn_colonist(nm, BODY_COLORS[colonists.size() % BODY_COLORS.size()], cell)
+	c2.brave = (randi() % 100) < 35   # yeni gelen icin tek zar (load'da ZAR ATILMAZ)
 	if autosave_label != null:
 		autosave_label.text = "Yeni gocmen: %s" % nm
 	_remote_log("gocmen geldi: " + nm)
@@ -469,16 +480,18 @@ func _set_input_mode(mode: InputMode) -> void:
 	_touch_rect_active = false
 	_touch_pan_active = false
 	_touch_tap_index = -1
-	_update_mode_label()
+	_refresh_ui_state()
 	redraw_overlays()
 
 
-func _update_mode_label() -> void:
-	if mobile_hud != null:
-		mobile_hud.set_mode_ui(input_mode)
-		mobile_hud.set_building_ui(selected_building_id)
-	mobile_hud.set_build_row_visible(input_mode == InputMode.DESIGNATE_BUILD)
+# === UI KURULUM / TAZELEME AYRIMI (TD-23, Milestone A01) ===
+# Kurulum (_setup_*_once) YALNIZCA _ready()'de bir kez calisir ve node yaratir.
+# _refresh_ui_state() hicbir Node yaratmaz/baglamaz; yalnizca text/visible/
+# modulate gibi durum yazarlari. Mod degisimi gibi sik cagri noktalari SADECE
+# refresh'i cagirir; aksi halde panel/overlay birikir ve sinyaller cogalir.
 
+## Bir kez: HUD widget'larini yaratir (kaynak paneli + etiketler).
+func _setup_ui_once() -> void:
 	# kaynak paneli: baslik + her kaynak ayri satir (sol ust, mod etiketinin alti)
 	res_panel = PanelContainer.new()
 	res_panel.position = Vector2(10, 84)
@@ -504,7 +517,6 @@ func _update_mode_label() -> void:
 		vbox.add_child(row)
 		_res_rows[id] = row
 	$HUD.add_child(res_panel)
-	_update_resource_label()
 
 	# oto-kayit gostergesi (kaynak panelinin alti)
 	autosave_label = Label.new()
@@ -513,47 +525,58 @@ func _update_mode_label() -> void:
 	autosave_label.add_theme_color_override("font_color", Color(0.7, 0.9, 0.7, 0.85))
 	$HUD.add_child(autosave_label)
 
-	# FAZ 7: dunya isigi (CanvasModulate tum canvas'i modüle eder; kardes sirasi
-	# onemli degil ama overlay EN SON cocuk kalmali -> once buraya eklenir)
-	canvas_mod = CanvasModulate.new()
-	canvas_mod.color = Color.WHITE
-	add_child(canvas_mod)
-
-	# FAZ 7: hava katmani — CanvasLayer(layer=0): dunya canvas'inin ustunde,
-	# HUD CanvasLayer'inin (layer=1) altinda. Overlay EN SON cocuk kalmali,
-	# bu yuzden hava ondan ONCE eklenir. Guvenlik: _update_mode_label birden
-	# çok kez çalısabildigi için tek seferlik kurulum korumasi.
-	if weather_layer == null:
-		weather_layer = WeatherLayer.new()
-		weather_layer.setup(active_seed)
-		add_child(weather_layer)
-
-	# dunya uzeri gorsel katman: SAHNEDE EN SON -> her seyin ustunde cizer
-	overlay = OverlayLayer.new()
-	overlay.game = self
-	add_child(overlay)
-
 	clock_label = Label.new()
 	clock_label.position = Vector2(10, 196)
 	clock_label.add_theme_font_size_override("font_size", 13)
 	clock_label.add_theme_color_override("font_color", Color(0.95, 0.92, 0.80))
 	$HUD.add_child(clock_label)
 
-	# Kaydet / Yukle butonlari (hiz kumesinin alti, sag ust)
+
+## Bir kez: HUD save/load butonu sinyallerini baglar (yeniden baglama birikmez).
+func _connect_signals_once() -> void:
 	mobile_hud.save_pressed.connect(_on_hud_save)
 	mobile_hud.load_pressed.connect(_on_hud_load)
 
-	# Gorsel QA: env ile istenmisse zamanlanmis ekran goruntusu
+
+## Bir kez: dunya uzeri gorsel katmanlari kurar.
+## Sirasi onemli: canvas_mod -> weather -> overlay; overlay EN SON cocuk kalmali
+## (her seyin ustune cizer). weather_layer CanvasLayer(layer=0): dunya canvas'inin
+## ustunde, HUD CanvasLayer'inin (layer=1) altinda.
+func _setup_overlay_once() -> void:
+	canvas_mod = CanvasModulate.new()
+	canvas_mod.color = Color.WHITE
+	add_child(canvas_mod)
+
+	if weather_layer == null:
+		weather_layer = WeatherLayer.new()
+		weather_layer.setup(active_seed)
+		add_child(weather_layer)
+
+	overlay = OverlayLayer.new()
+	overlay.game = self
+	add_child(overlay)
+
+
+## Bir kez: gorsel QA / uzaktan kumanda hatlari (env ile acilir).
+func _setup_dev_qa_once() -> void:
 	_shot_path = OS.get_environment("COLONY_SHOT")
 	if _shot_path != "":
 		_shot_timer = 3.0
 
-	# Uzaktan kumanda hatti
 	if OS.get_environment("COLONY_REMOTE") == "1":
 		_remote = true
 		_remote_dir = ProjectSettings.globalize_path("res://shots/")
 		DirAccess.make_dir_recursive_absolute(_remote_dir)
 		_remote_log("remote acildi; seed=" + str(active_seed))
+
+
+## Sik cagrilan durum tazelemesi: HICBIR node yaratmaz, HICBIR sinyal baglamaz.
+func _refresh_ui_state() -> void:
+	if mobile_hud != null:
+		mobile_hud.set_mode_ui(input_mode)
+		mobile_hud.set_building_ui(selected_building_id)
+		mobile_hud.set_build_row_visible(input_mode == InputMode.DESIGNATE_BUILD)
+
 	if mode_label == null:
 		return
 	match input_mode:
@@ -686,7 +709,7 @@ func _handle_key_input(event: InputEventKey) -> void:
 		KEY_1:
 			if input_mode == InputMode.DESIGNATE_BUILD:
 				selected_building_id = &"wall"
-				_update_mode_label()
+				_refresh_ui_state()
 			else:
 				time_manager.set_speed(TimeManager.Speed.X1)
 				_update_time_label()
@@ -694,7 +717,7 @@ func _handle_key_input(event: InputEventKey) -> void:
 		KEY_2:
 			if input_mode == InputMode.DESIGNATE_BUILD:
 				selected_building_id = &"floor"
-				_update_mode_label()
+				_refresh_ui_state()
 			else:
 				time_manager.set_speed(TimeManager.Speed.X2)
 				_update_time_label()
@@ -702,7 +725,7 @@ func _handle_key_input(event: InputEventKey) -> void:
 		KEY_3:
 			if input_mode == InputMode.DESIGNATE_BUILD:
 				selected_building_id = &"stockpile"
-				_update_mode_label()
+				_refresh_ui_state()
 			else:
 				time_manager.set_speed(TimeManager.Speed.X3)
 				_update_time_label()
@@ -710,17 +733,17 @@ func _handle_key_input(event: InputEventKey) -> void:
 		KEY_4:
 			if input_mode == InputMode.DESIGNATE_BUILD:
 				selected_building_id = &"workshop"
-				_update_mode_label()
+				_refresh_ui_state()
 			get_viewport().set_input_as_handled()
 		KEY_5:
 			if input_mode == InputMode.DESIGNATE_BUILD:
 				selected_building_id = &"dam"
-				_update_mode_label()
+				_refresh_ui_state()
 			get_viewport().set_input_as_handled()
 		KEY_6:
 			if input_mode == InputMode.DESIGNATE_BUILD:
 				selected_building_id = &"stairs"
-				_update_mode_label()
+				_refresh_ui_state()
 			get_viewport().set_input_as_handled()
 
 
@@ -768,9 +791,11 @@ func _handle_drag_end(end_screen_pos: Vector2) -> void:
 
 
 ## Fare ve dokunmatik suruklemenin ortak rect secim mantigi.
+## TD-24: secim ucları gorunum-farkinda donusturulur (yuksek terasta emir
+## gorunen kareye duser); aradaki dikdortgen yine hucre uzayinda taranir.
 func _apply_rect_selection(start_world: Vector2, end_world: Vector2) -> void:
-	var start_cell := world.world_to_cell(start_world)
-	var end_cell := world.world_to_cell(end_world)
+	var start_cell := world.pick_visual_cell(start_world)
+	var end_cell := world.pick_visual_cell(end_world)
 
 	var min_x := mini(start_cell.x, end_cell.x)
 	var max_x := maxi(start_cell.x, end_cell.x)
@@ -801,9 +826,11 @@ func _apply_rect_selection(start_world: Vector2, end_world: Vector2) -> void:
 
 
 func _handle_click(world_position: Vector2) -> void:
+	# TD-24: emir hedefi GORUNEN kareye duser (elevation ters projeksiyonu).
+	var target_cell := world.pick_visual_cell(world_position)
 	match input_mode:
 		InputMode.DESIGNATE_HARVEST:
-			var cell := world.world_to_cell(world_position)
+			var cell := target_cell
 			if _has_tree_at(cell):
 				if cell in designated_harvest_cells:
 					# B6: isareti kaldirmak isi de iptal eder (isaret-is butunlugu)
@@ -818,7 +845,7 @@ func _handle_click(world_position: Vector2) -> void:
 			return
 
 		InputMode.DESIGNATE_BUILD:
-			var cell := world.world_to_cell(world_position)
+			var cell := target_cell
 			if cell in build_designation_cells:
 				# B6: isareti kaldirmak isi de iptal eder (rezerv iadesi _abort_job'da)
 				build_designation_cells.erase(cell)
@@ -843,7 +870,7 @@ func _handle_click(world_position: Vector2) -> void:
 			_deselect_all()
 
 		InputMode.CANCEL:
-			_cancel_at(world.world_to_cell(world_position))
+			_cancel_at(target_cell)
 			redraw_overlays()
 
 
@@ -1142,10 +1169,12 @@ func _screen_to_world_pos(screen_pos: Vector2) -> Vector2:
 # === GAME LOOP ===
 
 func _physics_process(delta: float) -> void:
-	# Zaman ölçeği kolonistlere yazılır; pause -> 0 -> hareket/iş/ihtiyaç donar.
+	# TD-27/A05: kolonistlere ölçekli kalp atışı yazılır; pause -> 0 -> hepsi donar.
+	# Gece çarpanı BURAYA GİRMEZ; aşağıda yalnızca work_speed_modifier'a bağlanır.
 	var scale_f: float = time_manager.get_time_scale()
+	var sim_delta: float = delta * scale_f
 	for c in colonists:
-		c.game_time_scale = scale_f
+		c.simulation_delta = sim_delta
 
 	# Ekonomi tik'i (oyun-zamaninda 0.5 sn'de bir; pause'ta durur)
 	_prod_cooldown -= delta * scale_f
@@ -1195,9 +1224,11 @@ func _physics_process(delta: float) -> void:
 			_spawn_migrant()
 
 	# FAZ 7: gun/gece ilerleyisi + gokyuzu rengi + saat
+	# TD-27: isik faktoru ARTIK yalnizca IS verimliligine girer (work_speed_modifier);
+	# ihtiyaç/hareket/savaş gece tam hızda akar.
 	var light := _light_factor()
 	for c in colonists:
-		c.game_time_scale = scale_f * light
+		c.work_speed_modifier = light
 	if time_manager.get_time_scale() > 0.0:
 		day_time += delta * time_manager.get_time_scale() / DAY_LENGTH
 		while day_time >= 1.0:
@@ -1283,7 +1314,7 @@ func _remote_exec_inner(line: String) -> void:
 			_remote_log("mode=" + p[1])
 		"sel":
 			selected_building_id = StringName(p[1])
-			_update_mode_label()
+			_refresh_ui_state()
 			_remote_log("secili bina=" + p[1])
 		"harvest":
 			var cell := Vector2i(int(p[1]), int(p[2]))
@@ -1735,7 +1766,7 @@ func _on_hud_mode(mode: int) -> void:
 
 func _on_hud_building(building_id: StringName) -> void:
 	selected_building_id = building_id
-	_update_mode_label()
+	_refresh_ui_state()
 
 
 func _on_hud_save() -> void:
@@ -1847,12 +1878,21 @@ func save_game(path: String) -> Dictionary:
 		var carr := {}
 		if c.has_carried_item():
 			carr = {"id": str(c.carried_item["id"]), "amount": int(c.carried_item["amount"])}
+		var trait_arr := []
+		for t in c.traits:
+			trait_arr.append(str(t))
+		# v2: kalici kimlik + saglik + karakterlik alanlar (TD-26)
 		data["colonists"].append({
+			"id": c.colonist_id,
 			"name": c.display_name,
 			"cell": [world.world_to_cell(c.global_position).x, world.world_to_cell(c.global_position).y],
 			"body_color": c.body_color.to_html(false),
 			"needs": c.needs.to_dict(),
 			"carried": carr,
+			"hp": c.hp,
+			"brave": c.brave,
+			"traits": trait_arr,
+			"skills": c.skills.duplicate(true),
 		})
 	for cell in removed_object_cells:
 		data["removed_object_cells"].append([cell.x, cell.y])
@@ -1876,6 +1916,30 @@ func save_game(path: String) -> Dictionary:
 	return data
 
 
+## v1 -> v2 gecisi (A04): kolonist kimlik/saglik/karakterlik alanlari yoksa
+## default ile doldurulur.
+##  - id: kayitta yoktu -> sirali yeni kimlik (1..N)
+##  - hp: kayitta yoktu -> tam saglik (v0.1'de hasar save arasinda tasinmiyordu)
+##  - brave: kayitta yoktu -> DETERMINISTIK false (eski yuklemede rastgele zar
+##    atiliyordu; TD-26 bunu hata sayar)
+##  - traits/skills: gelecek sistemlerin bos slotlari
+func _migrate_save_v1_to_v2(data: Dictionary) -> void:
+	var next_id := 1
+	for cd in data.get("colonists", []):
+		if not cd.has("id") or int(cd["id"]) <= 0:
+			cd["id"] = next_id
+		next_id = maxi(next_id, int(cd["id"]) + 1)
+		if not cd.has("hp"):
+			cd["hp"] = Colonist.HP_MAX
+		if not cd.has("brave"):
+			cd["brave"] = false
+		if not cd.has("traits"):
+			cd["traits"] = []
+		if not cd.has("skills"):
+			cd["skills"] = {}
+	data["save_version"] = SAVE_VERSION
+
+
 func load_game(path: String) -> bool:
 	var abs_path := _save_dir_abs() + path if not path.is_absolute_path() else path
 	var file := FileAccess.open(abs_path, FileAccess.READ)
@@ -1893,8 +1957,17 @@ func load_game(path: String) -> bool:
 	if ver > SAVE_VERSION:
 		_remote_log("LOAD HATA: dosya surumu yeni (%d)" % ver)
 		return false
+	# Eski surumler once guncel semaya tasinir (eksik alanlara default).
+	if ver < SAVE_VERSION:
+		match ver:
+			1: _migrate_save_v1_to_v2(data)
+			_:
+				pass   # bilinmeyen eski surum: alan .get defaultlariyla devam
 
 	_clear_dynamic_entities()
+
+	# kimlik sayaci kayittaki en buyuk id'nin ustunden devam eder (TD-26)
+	var max_id := 0
 
 	# 1) dunyayi ayni seed ile yeniden uret (tepe/nehir/agac yerlesimi birebir)
 	_generate_world(int(data.get("seed", -1)))
@@ -1947,7 +2020,19 @@ func load_game(path: String) -> bool:
 			Color.from_string(str(cd.get("body_color", "f2d8cc")), Color.WHITE),
 			Vector2i(int(cc[0]), int(cc[1]))
 		)
-		col.game_time_scale = time_manager.get_time_scale()
+		# TD-26: kimlik + saglik + karakterlik alanlar kayittan geri yüklenir;
+		# brave ARTIK YENIDEN ZARLANMAZ.
+		var saved_id := int(cd.get("id", 0))
+		col.colonist_id = saved_id
+		max_id = maxi(max_id, saved_id)
+		col.hp = clampf(float(cd.get("hp", Colonist.HP_MAX)), 0.0, Colonist.HP_MAX)
+		col.brave = bool(cd.get("brave", false))
+		for t in cd.get("traits", []):
+			col.traits.append(StringName(str(t)))
+		var sk: Dictionary = cd.get("skills", {})
+		for k in sk:
+			col.skills[StringName(str(k))] = sk[k]
+		# sonraki _physics_process ilk karede simulation_delta yazar (TD-27)
 		if cd.has("needs"):
 			col.needs.from_dict(cd["needs"])
 		var carr: Dictionary = cd.get("carried", {})
@@ -1958,6 +2043,7 @@ func load_game(path: String) -> bool:
 				StringName(str(carr["id"])), int(carr["amount"]),
 				Vector2i(int(cc[0]), int(cc[1]))
 			)
+	_next_colonist_id = max_id + 1
 
 	# 7) tasarilar + islerin canlanmasi
 	designated_harvest_cells.assign(_arrays_to_cells(data.get("designations", {}).get("harvest", [])))

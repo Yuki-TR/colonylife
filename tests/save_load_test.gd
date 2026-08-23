@@ -64,7 +64,7 @@ func _init() -> void:
 
 	# --- KAYDET ---
 	var save_data: Dictionary = game.save_game("test_save.json")
-	assert(int(save_data["save_version"]) == 1, "save_version=1")
+	assert(int(save_data["save_version"]) == 2, "save_version=2 (A04)")
 	assert(save_data["removed_object_cells"].has([cut_cell.x, cut_cell.y]) \
 		or (save_data["removed_object_cells"] as Array).any(
 			func(a): return int(a[0]) == cut_cell.x and int(a[1]) == cut_cell.y),

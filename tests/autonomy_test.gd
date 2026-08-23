@@ -47,9 +47,12 @@ func _init() -> void:
 	print("[OK] bos depo: yemeye tesebbus yok, kilit yok")
 
 	# --- 2) depo doldurulunca otonom yeme dongusu ---
+	# Not: bolum 1'deki oto-forage zinciri bu sirada depoya yiyecek biriktirmis
+	# olabilir; dogru degisken "bizim yatirimimizdan sonra NET dusus"tur.
 	b.needs.hunger = 100.0
 	c.needs.hunger = 100.0
 	stockpile.deposit(&"food", 6)
+	var stock_after_deposit := int(stockpile.inventory.get(&"food", 0))
 	var hunger_before: float = a.needs.hunger
 	var reached := await _wait_state(a, Colonist.State.EATING, 900)
 	assert(reached, "yemek bulundu; kolonist EATING'e gecmeli")
@@ -60,7 +63,9 @@ func _init() -> void:
 		i += 1
 	assert(a.state != Colonist.State.EATING, "yemek bitmeli")
 	assert(a.needs.hunger > hunger_before, "yedikten sonra hunger ARTMALI")
-	assert(stockpile.inventory.get(&"food", 0) < 6, "depodan food dusmeli")
+	var stock_final := int(stockpile.inventory.get(&"food", 0))
+	assert(stock_final < stock_after_deposit,
+		"depodan food dusmeli (%d -> %d)" % [stock_after_deposit, stock_final])
 	assert(not game._personal_intents.has(a), "niyet tamamlandiktan sonra temiz")
 	print("[OK] otonom yeme: depodan alindi, hunger artti")
 

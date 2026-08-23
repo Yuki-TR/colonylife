@@ -96,6 +96,43 @@ func _can_step(ia: int, ib: int) -> bool:
 	return absi(int(_height[ia]) - int(_height[ib])) <= limit
 
 
+# === TEK HAREKET GERCEGI (TD-25, Milestone A03) ===
+## A* komsu genislemesi, line_of_sight adimlari ve dogrudan hareket dogrulamasi
+## SADECE bu fonksiyonu kullanir. Boylece A*'in guvenli yolunu string-pulling
+## bloklanmis bir kosegeden KISALTAMAZ (tek gecis API'si).
+## Kurallar:
+##  - Yalnizca tek adim (8 yon); daha uzuni parcalara bolunmelidir.
+##  - Katı hucreler asla.
+##  - Egim |dh|<=1; uclardan biri merdiven ise <=2 (_can_step).
+##  - Kose kesme yasagi: kosegen icin iki dik komsu da acik ve
+##    mevcut hucreden gecilebilir olmali (A* ile ayni semantik).
+func can_transition(from_cell: Vector2i, to_cell: Vector2i) -> bool:
+	if not is_in_bounds(from_cell) or not is_in_bounds(to_cell):
+		return false
+	var dx := to_cell.x - from_cell.x
+	var dy := to_cell.y - from_cell.y
+	var ax := absi(dx)
+	var ay := absi(dy)
+	if ax > 1 or ay > 1 or (ax == 0 and ay == 0):
+		return false
+	if ax == 1 and ay == 1:
+		var orth_a := Vector2i(from_cell.x, from_cell.y + dy)
+		var orth_b := Vector2i(from_cell.x + dx, from_cell.y)
+		if not _cell_open(orth_a) or not _cell_open(orth_b):
+			return false
+		if not _step_ok(from_cell, orth_a) or not _step_ok(from_cell, orth_b):
+			return false
+	return _step_ok(from_cell, to_cell)
+
+
+func _cell_open(c: Vector2i) -> bool:
+	return is_in_bounds(c) and not is_blocked(c)
+
+
+func _step_ok(a: Vector2i, b: Vector2i) -> bool:
+	return _can_step(a.y * _w + a.x, b.y * _w + b.x)
+
+
 @warning_ignore("integer_division")
 func get_path(from_cell: Vector2i, to_cell: Vector2i) -> Array[Vector2i]:
 	if not is_in_bounds(from_cell) or not is_in_bounds(to_cell):
@@ -165,14 +202,8 @@ func _try_neighbor(cur: int, cx: int, cy: int, dx: int, dy: int, goal: int, diag
 	var ni := ny * _w + nx
 	if _closed[ni] == 1:
 		return
-	if diagonal:
-		var orth_a := (cy + dy) * _w + cx        # dik komsu 1
-		var orth_b := cy * _w + (cx + dx)        # dik komsu 2
-		if _blocked[orth_a] == 1 or _blocked[orth_b] == 1:
-			return
-		if not _can_step(cur, orth_a) or not _can_step(cur, orth_b):
-			return
-	if not _can_step(cur, ni):
+	# TD-25: gecis karari tek yerden (can_transition) — kose kesme dahil
+	if not can_transition(Vector2i(cx, cy), Vector2i(nx, ny)):
 		return
 	var cost := COST_DIAG if diagonal else COST_STRAIGHT
 	var ng := _g_score[cur] + cost
@@ -235,14 +266,13 @@ func _swap_heap(a: int, b: int) -> void:
 	_heap_i[b] = ti
 
 
-## Bresenham LOS: her ardışık adım çifti _can_step kuralına uymalı.
-## (String-pulling sadeleştirmesi bunu kullanır; yükseklik kurallarına saygılı.)
+## Bresenham LOS: her ardışık adım çifti can_transition kuralına uymalı.
+## (TD-25: Bresenham köşegen adımı atabildiği için _can_step yeterli DEĞİLDİ —
+## string-pulling A*'ın yasakladığı bloklı köşeden kısaltabiliyordu.)
 func line_of_sight(from_cell: Vector2i, to_cell: Vector2i) -> bool:
 	if not is_in_bounds(from_cell) or not is_in_bounds(to_cell):
 		return false
-	var ia := from_cell.y * _w + from_cell.x
-	var ib := to_cell.y * _w + to_cell.x
-	if _blocked[ia] == 1 or _blocked[ib] == 1:
+	if is_blocked(from_cell) or is_blocked(to_cell):
 		return false
 
 	var x0 := from_cell.x
@@ -254,12 +284,12 @@ func line_of_sight(from_cell: Vector2i, to_cell: Vector2i) -> bool:
 	var sx := 1 if x0 < x1 else -1
 	var sy := 1 if y0 < y1 else -1
 	var err := dx + dy
-	var prev := ia
+	var prev := from_cell
 	var limit := 10000
 	while limit > 0:
 		limit -= 1
-		var cur := y0 * _w + x0
-		if cur != prev and not _can_step(prev, cur):
+		var cur := Vector2i(x0, y0)
+		if cur != prev and not can_transition(prev, cur):
 			return false
 		prev = cur
 		if x0 == x1 and y0 == y1:

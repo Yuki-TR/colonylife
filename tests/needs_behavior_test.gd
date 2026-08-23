@@ -3,6 +3,12 @@ extends SceneTree
 # Ihtiyac davranisi cekirdek testi (Faz 2):
 # kritik ihtiya sinyali, kisisel yeme/uyuma eylemleri, karar yardimi, pause.
 
+## TD-27: kolonist artik delta parametresini DEGIL simulation_delta'yi okur;
+## elle surulen testlerde kalp atisini once yazariz.
+func _tick(c: Colonist, dt: float) -> void:
+	c.simulation_delta = dt
+	c._physics_process(dt)
+
 func _init() -> void:
 	print("=== Ihtiyac davranisi testi ===")
 
@@ -63,10 +69,10 @@ func _init() -> void:
 	c.start_eating(1.0)
 	assert(c.state == Colonist.State.EATING, "start_eating sonrasi EATING")
 	var before_h := c.needs.hunger
-	c._physics_process(0.5)
+	_tick(c, 0.5)
 	assert(c.state == Colonist.State.EATING, "0.5s'de henuz bitmemeli")
 	assert(c.needs.hunger > before_h, "yemek yerken hunger ARTMALI")
-	c._physics_process(0.6)
+	_tick(c, 0.6)
 	assert(c.state == Colonist.State.IDLE, "sure dolunca IDLE")
 	assert(finished_actions.size() == 1 and finished_actions[0] == &"eat", "personal_action_finished(&eat) 1 kez")
 	print("[OK] yeme eylemi dongusu")
@@ -76,21 +82,23 @@ func _init() -> void:
 	c.start_sleeping(1.0)
 	assert(c.state == Colonist.State.SLEEPING, "start_sleeping sonrasi SLEEPING")
 	var before_r := c.needs.rest
-	c._physics_process(1.2)
+	_tick(c, 1.2)
 	assert(c.state == Colonist.State.IDLE, "uyku suresi dolunca IDLE")
 	assert(c.needs.rest > before_r, "uyurken rest ARTMALI")
 	assert(finished_actions.size() == 2 and finished_actions[1] == &"sleep", "sleep bitis sinyali")
 	print("[OK] uyku eylemi dongusu")
 
-	# 6) pause (game_time_scale=0) eylemleri dondurur
-	c.game_time_scale = 0.0
+	# 6) pause (simulation_delta=0) eylemleri dondurur
+	# Uretim semantiği: game her frame simulation_delta YAZAR (pause'ta 0);
+	# kolonist _physics_process'i yine de calisir ama dt=0'da hicbir sey yapmaz.
+	c.simulation_delta = 0.0
 	c.needs.rest = 10.0
 	c.start_sleeping(1.0)
 	for i in range(20):
 		c._physics_process(0.05)
 	assert(c.state == Colonist.State.SLEEPING, "pause'da eylem ilerlememeli")
 	assert(is_equal_approx(c._action_elapsed, 0.0), "pause'da timer sabit")
-	c.game_time_scale = 1.0
+	c.simulation_delta = 1.0
 	print("[OK] pause kilitli eylemleri donduruyor")
 
 	# 7) mesgul kolonistte kisisel eylem BASLAMAZ

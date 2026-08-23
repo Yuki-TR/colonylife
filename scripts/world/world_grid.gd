@@ -225,6 +225,50 @@ func world_to_cell(world_position: Vector2) -> Vector2i:
 	)
 
 
+## TD-24: gorunum-farkinda hucre secimi (perspektifin ters projeksiyonu).
+## Render her hucreyi elev * ELEV_STEP piksel yukari cizer; bu fonksiyon ayni
+## projeksiyonu tersine cevirerek tiklamanin GORUNEN kareye dusmesini saglar.
+## Kurallar:
+##  - Yatayda kayma yok: x dogrudan bolme.
+##  - Dikeyde aday satir penceresi taranir; TAM bant isabetinde ekranda SONRADAN
+##    cizilen (daha alt satirdaki) hucre kazanir.
+##  - Hicbir banda tam isabet yoksa tiklama bir ucurum YUZUNEDIR; yuz ust
+##    terasin guney kenarina ait oldugundan UST teras hucresi doner.
+##  - Harita disi x'te eski duz-bolme davranisi korunur (cagiran zaten savunmaci).
+func pick_visual_cell(world_position: Vector2) -> Vector2i:
+	var s := float(TILE_PX)
+	var cx := int(floor(world_position.x / s))
+	var cy0 := int(floor(world_position.y / s))
+	if cx < 0 or cx >= map_size.x:
+		return Vector2i(cx, cy0)
+
+	var r_lo := maxi(cy0 - ELEV_LEVELS, 0)
+	var r_hi := mini(cy0 + ELEV_LEVELS, map_size.y - 1)
+
+	# 1) tam bant isabeti: en alt satirdan geriye dogru ilk isabet
+	for r in range(r_hi, r_lo - 1, -1):
+		var top := float(r * TILE_PX) - float(get_elev(Vector2i(cx, r))) * ELEV_STEP
+		if world_position.y >= top and world_position.y < top + s:
+			return Vector2i(cx, r)
+
+	# 2) ucurum yuzu boslugu: _draw_elevation_faces ile ayni geometri
+	#    (yuz bandin ~4px uzerinden baslayip dh*ELEV_STEP+6 asagi uzanir)
+	for r in range(r_hi, r_lo - 1, -1):
+		var cell := Vector2i(cx, r)
+		var e := get_elev(cell)
+		var bottom := float(r * TILE_PX) - float(e) * ELEV_STEP + s
+		var below := get_elev(Vector2i(cx, r + 1)) if r + 1 < map_size.y else -1
+		var dh := e - below
+		if dh > 0:
+			var face_top := bottom - 4.0
+			var face_bottom := bottom + float(dh) * ELEV_STEP + 6.0
+			if world_position.y >= face_top and world_position.y < face_bottom:
+				return cell
+
+	# 3) fallback: duz bolme (eski davranis)
+	return Vector2i(cx, cy0)
+
+
 func cell_to_world(cell: Vector2i) -> Vector2:
 	return Vector2(
 		float(cell.x * TILE_PX) + float(TILE_PX) * 0.5,
