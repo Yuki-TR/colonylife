@@ -1,0 +1,59 @@
+[gd_scene load_steps=7 format=3]
+
+[ext_resource type="Script" path="res://scripts/game/game.gd" id="1_game"]
+[ext_resource type="Script" path="res://scripts/world/world_grid.gd" id="2_world"]
+[ext_resource type="Script" path="res://scripts/hud/colonist_bar.gd" id="3_bar"]
+[ext_resource type="Script" path="res://scripts/camera_controller.gd" id="4_camctrl"]
+[ext_resource type="Script" path="res://scripts/hud/mobile_hud.gd" id="5_mobilehud"]
+
+[node name="Game" type="Node2D"]
+script = ExtResource("1_game")
+
+[node name="World" type="Node2D" parent="."]
+script = ExtResource("2_world")
+map_size = Vector2i(50, 50)
+
+[node name="Objects" type="Node2D" parent="."]
+
+[node name="Items" type="Node2D" parent="."]
+
+[node name="Designations" type="Node2D" parent="."]
+
+[node name="Colonists" type="Node2D" parent="."]
+
+[node name="Camera2D" type="Camera2D" parent="."]
+position = Vector2(640, 360)
+
+[node name="CameraController" type="Node2D" parent="."]
+script = ExtResource("4_camctrl")
+target_path = NodePath("../Camera2D")
+
+[node name="HUD" type="CanvasLayer" parent="."]
+
+[node name="ColonistBar" type="Control" parent="HUD"]
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+script = ExtResource("3_bar")
+
+[node name="TimeLabel" type="Label" parent="HUD"]
+offset_left = 10.0
+offset_top = 10.0
+offset_right = 200.0
+offset_bottom = 40.0
+theme_override_font_sizes/font_size = 20
+text = "▶ 1x"
+
+[node name="ModeLabel" type="Label" parent="HUD"]
+offset_left = 10.0
+offset_top = 45.0
+offset_right = 600.0
+offset_bottom = 75.0
+theme_override_font_sizes/font_size = 16
+text = "MOD: Normal | H=Kes B=İnşa Esc=Çık"
+
+[node name="MobileHud" type="Control" parent="HUD"]
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+script = ExtResource("5_mobilehud")

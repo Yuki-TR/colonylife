@@ -28,7 +28,7 @@ kareye engellerin etrafından dolanarak yürür. Tüm diğer sistemler bu zincir
 | Başlangıç kolonisti  | 1 (prototip)         | Modlarla 3-5/10-20 ölçeklenir                       |
 | TileMap düğümü       | TileMapLayer          | Eski `TileMap` deprecated; 4.7'de layer tabanlı     |
 | Yol bulma            | AStarGrid2D          | Godot'un native grid A* sınıfı                      |
-| Çapraz hareket       | İlk protoptipte kapalı (`DIAGONAL_MODE_NEVER`) | Daha sonra açılabilir         |
+| Çapraz hareket       | `DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES` | Köşe kesme korunur, açık alanda çapraz izin verilir |
 | Save dosya formatı   | JSON (ilk)            | Büyüyünce binary/bölünmüş                           |
 | Tile/bina tanımları  | Godot Resource (.tres) | Inspector + serileştirme avantajı                 |
 | Hedef platform       | PC prototip → Android + iOS | Mobil export son milestone                |
@@ -169,7 +169,7 @@ Inspector desteği + serileştirme avantajı sağlar.
 - `AStarGrid2D` sarmalar.
 - `configure(map_size, cell_size)`, `set_blocked(cell, blocked)`,
   `is_blocked(cell)`, `get_path(from, to) -> Array[Vector2i]`.
-- `diagonal_mode = DIAGONAL_MODE_NEVER`.
+- `diagonal_mode = DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES`.
 
 #### `WorldGrid` (`res://scripts/world/world_grid.gd`) — `Node2D`
 - `Ground`/`Objects` TileMapLayer'ları.

@@ -31,7 +31,20 @@ builds/
 
 # Loglar
 *.log
+log.txt
 
 # Geçici editör dosyaları
 *.tmp
 __debug*/
+
+# Bu depoya ait olmayan iç içe depo (yanlışlıkla klonlandı)
+Proxima/
+
+# Oyun kayitlari (Faz 4)
+saves/
+shots/
+
+# Baska projeden kalma (Colab/ComfyUI) - repoya ait degil
+colab_src/
+.planning/minimax-h3-colab-api/
+colab/

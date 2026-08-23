@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="ResourceDef" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/game/resource_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"plank"
+display_name = "Plank"
+display_name_tr = "Tahta"
+color = Color(0.76, 0.58, 0.36, 1)
+stack_size = 20

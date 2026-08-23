@@ -4,7 +4,7 @@
 ;
 ; Format:
 ;   [section] ; section goes between []
-;   param=value ; assign some param
+;   param=value ; assign values to parameters
 
 config_version=5
 
@@ -12,11 +12,8 @@ config_version=5
 
 config/name="ColonyLife"
 config/description="Rimworld-style grid colony sim. Pixel art, mobile."
-run/main_scene="res://scenes/game.tscn"
+run/main_scene="res://scenes/main_menu.tscn"
 config/features=PackedStringArray("4.7", "GL Compatibility")
-config/icon="res://icon.svg"
-
-[autoload]
 
 [display]
 
@@ -26,20 +23,18 @@ window/size/window_width_override=1280
 window/size/window_height_override=720
 window/stretch/mode="canvas_items"
 window/stretch/aspect="expand"
-window/handheld/orientation=1
-window/size/resizable=true
+window/handheld/orientation=0
 
 [input]
 
+# Fare ve dokunma bagimsiz yollar; emülasyon kapalı (deterministik girdi mimarisi)
+devices/pointing/emulate_mouse_from_touch=false
+
 [rendering]
 
+textures/canvas_textures/default_texture_filter=0
 renderer/rendering_method="gl_compatibility"
 renderer/rendering_method.mobile="gl_compatibility"
-textures/canvas_textures/default_texture_filter=0
+environment/defaults/default_clear_color=Color(0.13, 0.17, 0.22, 1)
 2d/snap/snap_2d_transforms_to_pixel=true
 2d/snap/snap_2d_vertices_to_pixel=true
-environment/defaults/default_clear_color=Color(0.13, 0.17, 0.22, 1)
-
-[physics]
-
-common/physics_ticks_per_second=60

@@ -1,0 +1,69 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/main_menu.gd" id="1_menu"]
+
+[node name="MainMenu" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_menu")
+
+[node name="Background" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.129412, 0.168627, 0.219608, 1)
+
+[node name="Layout" type="CenterContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="VBox" type="VBoxContainer" parent="Layout"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="Title" type="Label" parent="Layout/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.94902, 0.921569, 0.803922, 1)
+theme_override_font_sizes/font_size = 44
+text = "ColonyLife"
+horizontal_alignment = 1
+
+[node name="SpacerTop" type="Control" parent="Layout/VBox"]
+custom_minimum_size = Vector2(0, 16)
+layout_mode = 2
+
+[node name="SaveHint" type="Label" parent="Layout/VBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 14
+text = "Kayit bulunamadi"
+horizontal_alignment = 1
+
+[node name="SpacerBottom" type="Control" parent="Layout/VBox"]
+custom_minimum_size = Vector2(0, 8)
+layout_mode = 2
+
+[node name="NewGameButton" type="Button" parent="Layout/VBox"]
+custom_minimum_size = Vector2(280, 52)
+layout_mode = 2
+text = "Yeni Oyun"
+
+[node name="ContinueButton" type="Button" parent="Layout/VBox"]
+custom_minimum_size = Vector2(280, 52)
+layout_mode = 2
+text = "Devam"
+
+[node name="QuitButton" type="Button" parent="Layout/VBox"]
+custom_minimum_size = Vector2(280, 52)
+layout_mode = 2
+text = "Çıkış"

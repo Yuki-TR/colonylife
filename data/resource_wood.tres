@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="ResourceDef" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/game/resource_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"wood"
+display_name = "Wood"
+display_name_tr = "Odun"
+color = Color(0.55, 0.35, 0.15, 1)
+stack_size = 50
