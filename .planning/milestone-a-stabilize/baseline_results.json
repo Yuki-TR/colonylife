@@ -1,0 +1,107 @@
+[
+    {
+        "Test":  "autonomy_test",
+        "Pass":  false,
+        "Output":  "TIMEOUT"
+    },
+    {
+        "Test":  "build_flow_test",
+        "Pass":  true,
+        "Output":  "Godot Engine v4.7.1.stable.official.a13da4feb - https://godotengine.org\r\n\r\n=== Yapi akisi testi ===\r\n[World] seed=1787516642 agac=29 tas=8 calı=11 spawn=(25, 25)\r\n[OK] tam dongu: tasarlama -\u003e bekleme -\u003e odun -\u003e INSA EDILDI\r\n[OK] merdiven kurallari: duz zemin reddi\r\n=== TUM YAPI AKIS TESTLERI GECTI ==="
+    },
+    {
+        "Test":  "day_night_test",
+        "Pass":  true,
+        "Output":  "Godot Engine v4.7.1.stable.official.a13da4feb - https://godotengine.org\r\n\r\n=== Gun/gece + hava testi ===\r\n[World] seed=1787516647 agac=24 tas=8 calı=10 spawn=(25, 25)\r\n[OK] hava katmani kurulumu + katman sirasi\r\n[OK] gun ilerleyisi (zaman olcegine bagli)\r\n[OK] pause gun ilerisini kilitliyor\r\n[OK] gun sarmali: day_count artiyor\r\n[OK] gokyuzu cipalari + sureklilik\r\n[OK] gece is faktoru (is hizi yavaslamasi)\r\n[OK] gece uyku esigi matrisi (REST_NIGHT_THRESHOLD)\r\n[OK] gunduz orta-restli kolonist uyumuyor\r\n[OK] gecede dinlenmis kolonist uyumuyor\r\n[OK] gece uyku tercihi davranisi tetiklendi\r\n--- hava sistemi ---\r\n[OK] yagmus zorlandi, yogunluk rampali\r\n[OK] acik havaya donus, alpha dusuyor\r\n[OK] 360 sn hava dongusu: cokme yok, iki durum da donebiliyor\r\n[OK] sahne dumani: yagmur + gece, durumlar gecerli\r\n=== TUM ENVIRONMENT TESTLERI GECTI ==="
+    },
+    {
+        "Test":  "economy_test",
+        "Pass":  true,
+        "Output":  "Godot Engine v4.7.1.stable.official.a13da4feb - https://godotengine.org\r\n\r\n=== Ekonomi testleri ===\r\n[OK] depo kapasite/dagitim/cekis modeli\r\n[World] seed=1787516659 agac=24 tas=8 calı=12 spawn=(25, 25)\r\n[OK] maliyet kapisi: malzemesiz is bekler ve atanmaz\r\n[OK] malzeme gelince is devreye girdi, stok dustu\r\n[OK] iptal iadesi\r\n[OK] atolye uretimi: tahta uretildi, odun tuketildi\r\n[OK] item renkleri ResourceDB bagli\r\n=== TUM EKONOMI TESTLERI GECTI ==="
+    },
+    {
+        "Test":  "elevation_test",
+        "Pass":  true,
+        "Output":  "Godot Engine v4.7.1.stable.official.a13da4feb - https://godotengine.org\r\n\r\n=== Yukseklik sistemleri testi ===\r\n[OK] cikilaz tepe: dik kenar gecis engelli\r\n[OK] egim (|dh|\u003c=1) gecisi\r\n[OK] merdivensiz tum yaklasimlar kapali\r\n[OK] merdiven muafiyeti (yalniz yerlestigi kenardan)\r\n[OK] kose kesme korumasi\r\n[OK] baraj tile kurallari\r\n[OK] dik kenar tespiti (merdiven yerlesim on kosulu)\r\n=== TUM YUKSEKLIK TESTLERI GECTI ==="
+    },
+    {
+        "Test":  "food_autonomy_test",
+        "Pass":  true,
+        "Output":  "Godot Engine v4.7.1.stable.official.a13da4feb - https://godotengine.org\r\n\r\n=== Otonom yiyecek zinciri testi ===\r\n[World] seed=1787516666 agac=30 tas=8 calı=13 spawn=(25, 25)\r\n[OK] ac kolonist caliyi oto tasarladi: (32, 36)\r\n[OK] cali -\u003e yere esya -\u003e depo: yemek geri geldi\r\n[OK] kolonist otonom olarak yedi (hunger 10 -\u003e 30)\r\n=== TUM OTONOM YIYECEK TESTLERI GECTI ==="
+    },
+    {
+        "Test":  "hud_integration_test",
+        "Pass":  true,
+        "Output":  "Godot Engine v4.7.1.stable.official.a13da4feb - https://godotengine.org\r\n\r\n=== HUD entegrasyon testi ===\r\n[World] seed=1787516682 agac=28 tas=8 calı=8 spawn=(25, 25)\r\nC:\\Users\\tr\\Documents\\Godot_v4.7.1-stable_win64.exe\\Godot_v4.7.1-stable_win64_console.exe : ERROR: Signal \u0027save_pressed\r\n\u0027 is already connected to given callable \u0027Node2D(game.gd)::_on_hud_save\u0027 in that object.\r\n    + CategoryInfo          : NotSpecified: (ERROR: Signal \u0027...in that object.:String) [], RemoteException\r\n    + FullyQualifiedErrorId : NativeCommandError\r\n \r\n   at: connect (core/object/object.cpp:1562)\r\n   GDScript backtrace (most recent call first):\r\n       [0] _update_mode_label (res://scripts/game/game.gd:543)\r\n       [1] _set_input_mode (res://scripts/game/game.gd:472)\r\n       [2] _on_hud_mode (res://scripts/game/game.gd:1733)\r\n       [3] _init (res://tests/hud_integration_test.gd:27)\r\nERROR: Signal \u0027load_pressed\u0027 is already connected to given callable \u0027Node2D(game.gd)::_on_hud_load\u0027 in that object.\r\n   at: connect (core/object/object.cpp:1562)\r\n   GDScript backtrace (most recent call first):\r\n       [0] _update_mode_label (res://scripts/game/game.gd:544)\r\n       [1] _set_input_mode (res://scripts/game/game.gd:472)\r\n       [2] _on_hud_mode (res://scripts/game/game.gd:1733)\r\n       [3] _init (res://tests/hud_integration_test.gd:27)\r\n[OK] HUD mod sinyali -\u003e game.input_mode\r\nERROR: Signal \u0027save_pressed\u0027 is already connected to given callable \u0027Node2D(game.gd)::_on_hud_save\u0027 in that object.\r\n   at: connect (core/object/object.cpp:1562)\r\n   GDScript backtrace (most recent call first):\r\n       [0] _update_mode_label (res://scripts/game/game.gd:543)\r\n       [1] _set_input_mode (res://scripts/game/game.gd:472)\r\n       [2] _on_hud_mode (res://scripts/game/game.gd:1733)\r\n       [3] _init (res://tests/hud_integration_test.gd:32)\r\nERROR: Signal \u0027load_pressed\u0027 is already connected to given callable \u0027Node2D(game.gd)::_on_hud_load\u0027 in that object.\r\n   at: connect (core/object/object.cpp:1562)\r\n   GDScript backtrace (most recent call first):\r\n       [0] _update_mode_label (res://scripts/game/game.gd:544)\r\n       [1] _set_input_mode (res://scripts/game/game.gd:472)\r\n       [2] _on_hud_mode (res://scripts/game/game.gd:1733)\r\n       [3] _init (res://tests/hud_integration_test.gd:32)\r\nERROR: Signal \u0027save_pressed\u0027 is already connected to given callable \u0027Node2D(game.gd)::_on_hud_save\u0027 in that object.\r\n   at: connect (core/object/object.cpp:1562)\r\n   GDScript backtrace (most recent call first):\r\n       [0] _update_mode_label (res://scripts/game/game.gd:543)\r\n       [1] _on_hud_building (res://scripts/game/game.gd:1738)\r\n       [2] _init (res://tests/hud_integration_test.gd:33)\r\nERROR: Signal \u0027load_pressed\u0027 is already connected to given callable \u0027Node2D(game.gd)::_on_hud_load\u0027 in that object.\r\n   at: connect (core/object/object.cpp:1562)\r\n   GDScript backtrace (most recent call first):\r\n       [0] _update_mode_label (res://scripts/game/game.gd:544)\r\n       [1] _on_hud_building (res://scripts/game/game.gd:1738)\r\n       [2] _init (res://tests/hud_integration_test.gd:33)\r\n[OK] HUD bina sinyali -\u003e selected_building_id\r\n[OK] HUD hiz sinyali -\u003e TimeManager + kolonist olcegi\r\n[OK] 2x hiz calisiyor\r\nERROR: Signal \u0027save_pressed\u0027 is already connected to given callable \u0027Node2D(game.gd)::_on_hud_save\u0027 in that object.\r\n   at: connect (core/object/object.cpp:1562)\r\n   GDScript backtrace (most recent call first):\r\n       [0] _update_mode_label (res://scripts/game/game.gd:543)\r\n       [1] _set_input_mode (res://scripts/game/game.gd:472)\r\n       [2] _init (res://tests/hud_integration_test.gd:53)\r\nERROR: Signal \u0027load_pressed\u0027 is already connected to given callable \u0027Node2D(game.gd)::_on_hud_load\u0027 in that object.\r\n   at: connect (core/object/object.cpp:1562)\r\n   GDScript backtrace (most recent call first):\r\n       [0] _update_mode_label (res://scripts/game/game.gd:544)\r\n       [1] _set_input_mode (res://scripts/game/game.gd:472)\r\n       [2] _init (res://tests/hud_integration_test.gd:53)\r\n[OK] Mod sifirlama calisiyor\r\n=== TUM HUD ENTEGRASYON TESTLERI GECTI ==="
+    },
+    {
+        "Test":  "input_cancel_test",
+        "Pass":  true,
+        "Output":  "Godot Engine v4.7.1.stable.official.a13da4feb - https://godotengine.org\r\n\r\n=== Giris yolu (iptal) testi ===\r\n[World] seed=1787516683 agac=21 tas=8 calı=13 spawn=(25, 25)\r\nC:\\Users\\tr\\Documents\\Godot_v4.7.1-stable_win64.exe\\Godot_v4.7.1-stable_win64_console.exe : ERROR: Signal \u0027save_pressed\r\n\u0027 is already connected to given callable \u0027Node2D(game.gd)::_on_hud_save\u0027 in that object.\r\n    + CategoryInfo          : NotSpecified: (ERROR: Signal \u0027...in that object.:String) [], RemoteException\r\n    + FullyQualifiedErrorId : NativeCommandError\r\n \r\n   at: connect (core/object/object.cpp:1562)\r\n   GDScript backtrace (most recent call first):\r\n       [0] _update_mode_label (res://scripts/game/game.gd:543)\r\n       [1] _set_input_mode (res://scripts/game/game.gd:472)\r\n       [2] _init (res://tests/input_cancel_test.gd:50)\r\nERROR: Signal \u0027load_pressed\u0027 is already connected to given callable \u0027Node2D(game.gd)::_on_hud_load\u0027 in that object.\r\n   at: connect (core/object/object.cpp:1562)\r\n   GDScript backtrace (most recent call first):\r\n       [0] _update_mode_label (res://scripts/game/game.gd:544)\r\n       [1] _set_input_mode (res://scripts/game/game.gd:472)\r\n       [2] _init (res://tests/input_cancel_test.gd:50)\r\nERROR: Signal \u0027save_pressed\u0027 is already connected to given callable \u0027Node2D(game.gd)::_on_hud_save\u0027 in that object.\r\n   at: connect (core/object/object.cpp:1562)\r\n   GDScript backtrace (most recent call first):\r\n       [0] _update_mode_label (res://scripts/game/game.gd:543)\r\n       [1] _set_input_mode (res://scripts/game/game.gd:472)\r\n       [2] _init (res://tests/input_cancel_test.gd:56)\r\nERROR: Signal \u0027load_pressed\u0027 is already connected to given callable \u0027Node2D(game.gd)::_on_hud_load\u0027 in that object.\r\n   at: connect (core/object/object.cpp:1562)\r\n   GDScript backtrace (most recent call first):\r\n       [0] _update_mode_label (res://scripts/game/game.gd:544)\r\n       [1] _set_input_mode (res://scripts/game/game.gd:472)\r\n       [2] _init (res://tests/input_cancel_test.gd:56)\r\n[OK] yapi: tasarlandi -\u003e Iptal moduyla tamamen kaldirildi\r\nERROR: Signal \u0027save_pressed\u0027 is already connected to given callable \u0027Node2D(game.gd)::_on_hud_save\u0027 in that object.\r\n   at: connect (core/object/object.cpp:1562)\r\n   GDScript backtrace (most recent call first):\r\n       [0] _update_mode_label (res://scripts/game/game.gd:543)\r\n       [1] _set_input_mode (res://scripts/game/game.gd:472)\r\n       [2] _init (res://tests/input_cancel_test.gd:63)\r\nERROR: Signal \u0027load_pressed\u0027 is already connected to given callable \u0027Node2D(game.gd)::_on_hud_load\u0027 in that object.\r\n   at: connect (core/object/object.cpp:1562)\r\n   GDScript backtrace (most recent call first):\r\n       [0] _update_mode_label (res://scripts/game/game.gd:544)\r\n       [1] _set_input_mode (res://scripts/game/game.gd:472)\r\n       [2] _init (res://tests/input_cancel_test.gd:63)\r\nERROR: Signal \u0027save_pressed\u0027 is already connected to given callable \u0027Node2D(game.gd)::_on_hud_save\u0027 in that object.\r\n   at: connect (core/object/object.cpp:1562)\r\n   GDScript backtrace (most recent call first):\r\n       [0] _update_mode_label (res://scripts/game/game.gd:543)\r\n       [1] _set_input_mode (res://scripts/game/game.gd:472)\r\n       [2] _init (res://tests/input_cancel_test.gd:78)\r\nERROR: Signal \u0027load_pressed\u0027 is already connected to given callable \u0027Node2D(game.gd)::_on_hud_load\u0027 in that object.\r\n   at: connect (core/object/object.cpp:1562)\r\n   GDScript backtrace (most recent call first):\r\n       [0] _update_mode_label (res://scripts/game/game.gd:544)\r\n       [1] _set_input_mode (res://scripts/game/game.gd:472)\r\n       [2] _init (res://tests/input_cancel_test.gd:78)\r\n[OK] kesim: alan (surukleme) iptali calisiyor\r\n[OK] hayalet X otomatik temizlik\r\nERROR: Signal \u0027save_pressed\u0027 is already connected to given callable \u0027Node2D(game.gd)::_on_hud_save\u0027 in that object.\r\n   at: connect (core/object/object.cpp:1562)\r\n   GDScript backtrace (most recent call first):\r\n       [0] _update_mode_label (res://scripts/game/game.gd:543)\r\n       [1] _set_input_mode (res://scripts/game/game.gd:472)\r\n       [2] _init (res://tests/input_cancel_test.gd:100)\r\nERROR: Signal \u0027load_pressed\u0027 is already connected to given callable \u0027Node2D(game.gd)::_on_hud_load\u0027 in that object.\r\n   at: connect (core/object/object.cpp:1562)\r\n   GDScript backtrace (most recent call first):\r\n       [0] _update_mode_label (res://scripts/game/game.gd:544)\r\n       [1] _set_input_mode (res://scripts/game/game.gd:472)\r\n       [2] _init (res://tests/input_cancel_test.gd:100)\r\n[OK] TD-14: basili-tutma ile serbest-gezinme ayrimi\r\n=== TUM GIRIS YOLU TESTLERI GECTI ==="
+    },
+    {
+        "Test":  "job_system_test",
+        "Pass":  false,
+        "Output":  "Godot Engine v4.7.1.stable.official.a13da4feb - https://godotengine.org\r\n\r\n=== Job Sistemi Testi ===\r\n[OK] Job oluşturma ve başlangıç durumu\r\n[OK] Job assign\r\n[OK] Job work tick ve tamamlanma\r\n[OK] Job cancel\r\n[OK] JobManager ekleme ve pending filtreleme\r\n[OK] JobManager try_assign_idle_colonist\r\n[OK] JobManager complete_job\r\n[OK] Job harvest_target referansı\r\n=== TÜM JOB TESTLERİ BAŞARILI ===\r\nC:\\Users\\tr\\Documents\\Godot_v4.7.1-stable_win64.exe\\Godot_v4.7.1-stable_win64_console.exe : WARNING: 1 ObjectDB instanc\r\ne was leaked at exit (run with `--verbose` for details).\r\n    + CategoryInfo          : NotSpecified: (WARNING: 1 Obje...` for details).:String) [], RemoteException\r\n    + FullyQualifiedErrorId : NativeCommandError\r\n \r\n   at: cleanup (core/object/object.cpp:2536)"
+    },
+    {
+        "Test":  "main_menu_test",
+        "Pass":  true,
+        "Output":  "Godot Engine v4.7.1.stable.official.a13da4feb - https://godotengine.org\r\n\r\n=== Ana menu testi ===\r\n[OK] menu kuruldu; bos dizinde Devam kapali\r\n[World] seed=1787516685 agac=28 tas=8 calı=13 spawn=(25, 25)\r\n[OK] kayit varken Devam acik\r\n[World] seed=1787516685 agac=28 tas=8 calı=13 spawn=(25, 25)\r\n[World] seed=1787516685 agac=28 tas=8 calı=13 spawn=(25, 25)\r\n[OK] Devam: Game kuruldu, kayit birebir geri yuklendi\r\n[World] seed=1787516685 agac=28 tas=8 calı=13 spawn=(25, 25)\r\n[OK] Yeni Oyun: taze dunya + varsayilan 3 kolonist\r\n=== TUM MENU TESTLERI GECTI ==="
+    },
+    {
+        "Test":  "migration_test",
+        "Pass":  true,
+        "Output":  "Godot Engine v4.7.1.stable.official.a13da4feb - https://godotengine.org\r\n\r\n=== Koloni buyumesi testi ===\r\n[World] seed=1787516686 agac=29 tas=8 calı=11 spawn=(25, 25)\r\n[OK] gocmen + sinir (12) + benzersiz isim\r\n[OK] 12 kolonist x 90 frame smoke: hata yok\r\n=== TUM BUYUME TESTLERI GECTI ==="
+    },
+    {
+        "Test":  "milestone1_test",
+        "Pass":  false,
+        "Output":  "Godot Engine v4.7.1.stable.official.a13da4feb - https://godotengine.org\r\n\r\n=== Milestone 1+ doğrulama ===\r\n[OK] Çapraz yol var: [(21, 29), (22, 28), (23, 27), (24, 27), (25, 27), (26, 27), (27, 27), (27, 26), (27, 25), (27, 24), (28, 23), (28, 22), (29, 21)]\r\n[OK] 3x3 blok dolanırken çapraz adımlar kullanıldı\r\n[OK] Yol blok karelere girmiyor\r\n[OK] Köşe-cutting korunuyor (Only If No Obstacles)\r\n[OK] Selection mantığı doğru\r\n[OK] Hit-test mantığı doğru\r\n=== TÜM testler başarılı ==="
+    },
+    {
+        "Test":  "name_and_bar_test",
+        "Pass":  true,
+        "Output":  "Godot Engine v4.7.1.stable.official.a13da4feb - https://godotengine.org\r\n\r\n=== Name ve Bar testi ===\r\n[OK] pick: ayni seed birebir ayni dizi (5 cagri)\r\n[OK] pick_unique: onceden alinmis isim uretilmedi, 40/40 benzersiz\r\n[OK] Bar smoke: kayit + redraw hatasiz (hunger=40)\r\n=== TUM NAME/BAR TESTLERI GECTI ==="
+    },
+    {
+        "Test":  "needs_behavior_test",
+        "Pass":  true,
+        "Output":  "Godot Engine v4.7.1.stable.official.a13da4feb - https://godotengine.org\r\n\r\n=== Ihtiyac davranisi testi ===\r\n[OK] critical_need bir-kez mantigi\r\n[OK] from_dict kritik bayrak kurulumu\r\n[OK] request_personal_action oncelikleri\r\n[OK] yeme eylemi dongusu\r\n[OK] uyku eylemi dongusu\r\n[OK] pause kilitli eylemleri donduruyor\r\n[OK] kisisel eylem sadece bos kolonistte\r\n=== TUM IHTIYAC TESTLERI GECTI ===\r\nC:\\Users\\tr\\Documents\\Godot_v4.7.1-stable_win64.exe\\Godot_v4.7.1-stable_win64_console.exe : WARNING: 1 RID of type \"Can\r\nvasItem\" was leaked.\r\n    + CategoryInfo          : NotSpecified: (WARNING: 1 RID ...em\" was leaked.:String) [], RemoteException\r\n    + FullyQualifiedErrorId : NativeCommandError\r\n \r\n   at: _free_rids (servers/rendering/renderer_canvas_cull.cpp:2733)\r\nWARNING: 10 ObjectDB instances were leaked at exit (run with `--verbose` for details).\r\n   at: cleanup (core/object/object.cpp:2536)\r\nERROR: 4 resources still in use at exit (run with --verbose for details).\r\n   at: clear (core/io/resource.cpp:822)"
+    },
+    {
+        "Test":  "raid_test",
+        "Pass":  true,
+        "Output":  "Godot Engine v4.7.1.stable.official.a13da4feb - https://godotengine.org\r\n\r\n=== Akin testi ===\r\n[World] seed=1787516691 agac=30 tas=8 calı=10 spawn=(25, 25)\r\n[OK] kacan davranisi\r\n[OK] savanan davranisi: dusman hasari / karşilikli combat\r\n[OK] olum modeli: liste + bar temizligi\r\n[OK] raid sonlanma\r\n=== TUM AKIN TESTLERI GECTI ==="
+    },
+    {
+        "Test":  "resource_db_test",
+        "Pass":  false,
+        "Output":  "Godot Engine v4.7.1.stable.official.a13da4feb - https://godotengine.org\r\n\r\n=== ResourceDB Testi ===\r\n[OK] get_def wood/stone/food\r\n[OK] bilinmeyen id davranisi\r\n[OK] tres\u0027ten renk/isim okuma\r\n[OK] all_ids\r\n=== RESOURCE DB TESTLERI BASARILI ==="
+    },
+    {
+        "Test":  "save_load_test",
+        "Pass":  true,
+        "Output":  "Godot Engine v4.7.1.stable.official.a13da4feb - https://godotengine.org\r\n\r\n=== Kayit/Yukleme testi ===\r\n[World] seed=1787516692 agac=27 tas=8 calı=10 spawn=(25, 25)\r\n[World] seed=1787516692 agac=27 tas=8 calı=10 spawn=(25, 25)\r\n[OK] save/load dongusu: farklar + koloni durumu birebir\r\n[OK] save_version korumasi\r\n[OK] autosave dosyasi\r\n=== TUM KAYIT/YUKLEME TESTLERI GECTI ==="
+    },
+    {
+        "Test":  "scene_smoke",
+        "Pass":  false,
+        "Output":  "Godot Engine v4.7.1.stable.official.a13da4feb - https://godotengine.org\r\n\r\n[SMOKE] Sahne yukleme basladi\r\n[World] seed=1787516693 agac=22 tas=8 calı=13 spawn=(25, 25)\r\n[SMOKE] Sahne + 3 fizik frame calisti\r\n[SMOKE] World + 3 kolonist mevcut\r\n[SMOKE] Tum smoke testler gecti"
+    },
+    {
+        "Test":  "smooth_path_test",
+        "Pass":  false,
+        "Output":  "Godot Engine v4.7.1.stable.official.a13da4feb - https://godotengine.org\r\n\r\n=== Smooth path + selection bar test ===\r\n[INFO] Raw A* kare sayısı: 9\r\n[INFO] Smooth kare sayısı: 3\r\n[OK] Smooth path daha kısa, raw: 9 / smooth: 3\r\n[OK] Smooth segmentler \u003e= 1 tile uzakta\r\n[OK] Engel hedefe yol yok\r\n[OK] selected_changed sinyali doğru\r\n[OK] Segmental hareket baslatildi, waypoints=2\r\n=== TUM smooth + selection testleri gecti ==="
+    },
+    {
+        "Test":  "ux_feedback_test",
+        "Pass":  true,
+        "Output":  "Godot Engine v4.7.1.stable.official.a13da4feb - https://godotengine.org\r\n\r\n=== UX gorus testi ===\r\n[World] seed=1787516695 agac=27 tas=8 calı=11 spawn=(25, 25)\r\n[OK] kaynak paneli guncelleniyor + Turkce adlar\r\n[OK] overlay katmani en ustte\r\n[OK] secim + yol onizleme verisi\r\n[OK] depo bolgesi verisi hazir\r\n[OK] iptal modu: emir + isaret birlikte kaldiriliyor\r\n[OK] hayalet isaret otomatik temizleniyor\r\n=== TUM UX TESTLERI GECTI ==="
+    },
+    {
+        "Test":  "world_gen_test",
+        "Pass":  true,
+        "Output":  "Godot Engine v4.7.1.stable.official.a13da4feb - https://godotengine.org\r\n\r\n=== Dunya uretimi testleri ===\r\n[OK] determinizm (seed=12345)\r\n[OK] farkli seed -\u003e farkli harita\r\n[OK] tile degerleri gecerli\r\n[OK] WorldGrid apply_tiles + nesne yerlesim kurallari\r\n[OK] 20 farkli seed\u0027in hepsi oynanabilir\r\n=== TUM DUNYA URETIMI TESTLERI GECTI ==="
+    }
+]

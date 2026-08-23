@@ -1,0 +1,106 @@
+[
+    {
+        "Test":  "autonomy_test",
+        "Pass":  true
+    },
+    {
+        "Test":  "build_flow_test",
+        "Pass":  true
+    },
+    {
+        "Test":  "day_night_test",
+        "Pass":  true
+    },
+    {
+        "Test":  "economy_test",
+        "Pass":  true
+    },
+    {
+        "Test":  "elevation_test",
+        "Pass":  true
+    },
+    {
+        "Test":  "food_autonomy_test",
+        "Pass":  true
+    },
+    {
+        "Test":  "hud_integration_test",
+        "Pass":  true
+    },
+    {
+        "Test":  "input_cancel_test",
+        "Pass":  true
+    },
+    {
+        "Test":  "job_system_test",
+        "Pass":  true
+    },
+    {
+        "Test":  "main_menu_test",
+        "Pass":  true
+    },
+    {
+        "Test":  "migration_test",
+        "Pass":  true
+    },
+    {
+        "Test":  "milestone1_test",
+        "Pass":  true
+    },
+    {
+        "Test":  "name_and_bar_test",
+        "Pass":  true
+    },
+    {
+        "Test":  "needs_behavior_test",
+        "Pass":  true
+    },
+    {
+        "Test":  "night_work_test",
+        "Pass":  true
+    },
+    {
+        "Test":  "path_transition_test",
+        "Pass":  true
+    },
+    {
+        "Test":  "raid_test",
+        "Pass":  true
+    },
+    {
+        "Test":  "resource_db_test",
+        "Pass":  true
+    },
+    {
+        "Test":  "save_identity_test",
+        "Pass":  true
+    },
+    {
+        "Test":  "save_load_test",
+        "Pass":  true
+    },
+    {
+        "Test":  "scene_smoke",
+        "Pass":  true
+    },
+    {
+        "Test":  "smooth_path_test",
+        "Pass":  true
+    },
+    {
+        "Test":  "ui_setup_test",
+        "Pass":  true
+    },
+    {
+        "Test":  "ux_feedback_test",
+        "Pass":  true
+    },
+    {
+        "Test":  "visual_pick_test",
+        "Pass":  true
+    },
+    {
+        "Test":  "world_gen_test",
+        "Pass":  true
+    }
+]
