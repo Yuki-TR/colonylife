@@ -5,8 +5,9 @@ extends Control
 # Devam akisinda game'in mevcut genel metodu olan load_game(path)'i cagirir.
 
 const GAME_SCENE_PATH := "res://scenes/game.tscn"
-# TD-22/A04: game.gd SAVE_DIR ile AYNI yer (user://); mobilde yazilabilir tek dizin.
-const DEFAULT_SAVE_DIR := "user://saves/"
+# TD-22/A04 + B01: TEK dogruluk noktasi SaveSystem.SAVE_DIR (user://);
+# mobilde yazilabilir tek dizin. Duplikasyon kapanmistir.
+const DEFAULT_SAVE_DIR := SaveSystem.SAVE_DIR
 const MANUAL_SAVE_FILE := "manual.json"
 const AUTOSAVE_FILE := "autosave.json"
 
