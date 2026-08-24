@@ -69,20 +69,12 @@ var designated_harvest_cells: Array[Vector2i] = []
 var build_designation_cells: Array[Vector2i] = []
 var selected_building_id: StringName = &"wall"
 
-# Drag selection (fare)
-var _drag_start: Vector2 = Vector2.ZERO
-var _is_dragging: bool = false
-const DRAG_THRESHOLD: float = 8.0
-
-# Touch gesture state (dokunmatik)
-# Tap: basış-bırakış arası hareket esik alti -> komut. Ustunde -> jest (pan/rect).
-var _touches: Dictionary = {}              # index -> Vector2 (screen)
-var _touch_tap_index: int = -1             # bekleyen tap adayinin touch index'i
-var _touch_tap_start: Vector2 = Vector2.ZERO
-var _touch_pan_active: bool = false        # NORMAL mod tek parmak pan
-var _touch_rect_active: bool = false       # DESIGNATE mod tek parmak rect secim
-var _touch_rect_start_world: Vector2 = Vector2.ZERO
-var _touch_rect_cur_world: Vector2 = Vector2.ZERO
+# B02: jest durumu (drag/touch) + tap/drag semantigi WorldInputController'da.
+# Testler game._is_dragging'i okuyor (TD-14); geriye donuk facade:
+var input_ctl: WorldInputController = null
+var _is_dragging: bool:
+	get:
+		return input_ctl != null and input_ctl.is_dragging
 
 # Dunya uretimi: -1 = rastgele seed; sabit deger ayni haritayi uretir.
 @export var world_seed: int = -1
@@ -99,6 +91,7 @@ const BODY_COLORS: Array[Color] = [
 
 func _ready() -> void:
 	save_system = SaveSystem.new(self)
+	input_ctl = WorldInputController.new(self)
 	_generate_world()
 	_spawn_colonists()
 
@@ -474,10 +467,8 @@ func _add_object(object_type: int, cell: Vector2i) -> void:
 
 func _set_input_mode(mode: InputMode) -> void:
 	input_mode = mode
-	_is_dragging = false
-	_touch_rect_active = false
-	_touch_pan_active = false
-	_touch_tap_index = -1
+	if input_ctl != null:
+		input_ctl.reset_gesture_state()
 	_refresh_ui_state()
 	redraw_overlays()
 
@@ -596,196 +587,14 @@ func _refresh_ui_state() -> void:
 
 # === INPUT ===
 
+# B02: input boru hatti WorldInputController'da. Testler/disari erisim ayni
+# imzayi cagirmaya devam eder (ince fasad).
 func _unhandled_input(event: InputEvent) -> void:
-	if event is InputEventKey and event.pressed:
-		_handle_key_input(event as InputEventKey)
-		return
-
-	if event is InputEventMouseButton:
-		_handle_mouse_button(event as InputEventMouseButton)
-		return
-
-	if event is InputEventMouseMotion:
-		_handle_mouse_motion(event as InputEventMouseMotion)
-		return
-
-	# Not: emulate_mouse_from_touch=false -> fare ve dokunma yollari bagimsiz.
-	if event is InputEventScreenTouch:
-		_handle_touch(event as InputEventScreenTouch)
-		return
-
-	if event is InputEventScreenDrag:
-		_handle_touch_drag(event as InputEventScreenDrag)
-		return
+	if input_ctl != null:
+		input_ctl.handle_unhandled_input(event)
 
 
-# === TOUCH GESTURES ===
-
-func _handle_touch(st: InputEventScreenTouch) -> void:
-	if st.pressed:
-		_touches[st.index] = st.position
-		if _touches.size() == 1:
-			# ilk parmak: tap adayi
-			_touch_tap_index = st.index
-			_touch_tap_start = st.position
-			_touch_pan_active = false
-			_touch_rect_active = false
-		else:
-			# ikinci parmak geldi: tap/rect/pan iptal, pinch + pan'a devret
-			_touch_tap_index = -1
-			_touch_pan_active = false
-			if _touch_rect_active:
-				_touch_rect_active = false
-				redraw_overlays()
-	else:
-		_touches.erase(st.index)
-		if st.index == _touch_tap_index:
-			var moved := st.position.distance_to(_touch_tap_start) > DRAG_THRESHOLD
-			if not moved and not _touch_rect_active:
-				# TEMIZ TAP -> komut
-				_handle_click(_screen_to_world_pos(st.position))
-			_touch_tap_index = -1
-		if _touch_rect_active:
-			_touch_rect_active = false
-			_apply_rect_selection(_touch_rect_start_world, _touch_rect_cur_world)
-			redraw_overlays()
-
-
-func _handle_touch_drag(sd: InputEventScreenDrag) -> void:
-	_touches[sd.index] = sd.position
-
-	# 2+ parmak: pinch zoom ve iki parmak pan CameraController'da; burada is yok.
-	if _touches.size() >= 2 or sd.index != _touch_tap_index:
-		return
-
-	match input_mode:
-		InputMode.NORMAL:
-			# esik asilana dek bekle, sonra kamera pan
-			if not _touch_pan_active and sd.position.distance_to(_touch_tap_start) > DRAG_THRESHOLD:
-				_touch_pan_active = true
-			if _touch_pan_active:
-				camera_ctrl.pan_by_screen(sd.relative)
-		InputMode.DESIGNATE_HARVEST, InputMode.DESIGNATE_BUILD:
-			if not _touch_rect_active and sd.position.distance_to(_touch_tap_start) > DRAG_THRESHOLD:
-				_touch_rect_active = true
-				_touch_rect_start_world = _screen_to_world_pos(_touch_tap_start)
-			if _touch_rect_active:
-				_touch_rect_cur_world = _screen_to_world_pos(sd.position)
-				redraw_overlays()
-
-
-func _handle_key_input(event: InputEventKey) -> void:
-	match event.keycode:
-		KEY_C:
-			if input_mode == InputMode.CANCEL:
-				_set_input_mode(InputMode.NORMAL)
-			else:
-				_set_input_mode(InputMode.CANCEL)
-			get_viewport().set_input_as_handled()
-		KEY_ESCAPE:
-			# B6: Esc yalnizca moddan cikar. Emirler ve isaretler YASAMAYA DEVAM EDER
-			# (RimWorld beklentisi) — isaret silinip isi yasanacak "ters hayalet" yasak.
-			if input_mode != InputMode.NORMAL:
-				_set_input_mode(InputMode.NORMAL)
-			else:
-				_deselect_all()
-			get_viewport().set_input_as_handled()
-		KEY_H:
-			_set_input_mode(InputMode.DESIGNATE_HARVEST)
-			get_viewport().set_input_as_handled()
-		KEY_B:
-			_set_input_mode(InputMode.DESIGNATE_BUILD)
-			get_viewport().set_input_as_handled()
-		KEY_SPACE:
-			time_manager.toggle_pause()
-			_update_time_label()
-			get_viewport().set_input_as_handled()
-		KEY_TAB:
-			time_manager.cycle_speed()
-			_update_time_label()
-			get_viewport().set_input_as_handled()
-		KEY_1:
-			if input_mode == InputMode.DESIGNATE_BUILD:
-				selected_building_id = &"wall"
-				_refresh_ui_state()
-			else:
-				time_manager.set_speed(TimeManager.Speed.X1)
-				_update_time_label()
-			get_viewport().set_input_as_handled()
-		KEY_2:
-			if input_mode == InputMode.DESIGNATE_BUILD:
-				selected_building_id = &"floor"
-				_refresh_ui_state()
-			else:
-				time_manager.set_speed(TimeManager.Speed.X2)
-				_update_time_label()
-			get_viewport().set_input_as_handled()
-		KEY_3:
-			if input_mode == InputMode.DESIGNATE_BUILD:
-				selected_building_id = &"stockpile"
-				_refresh_ui_state()
-			else:
-				time_manager.set_speed(TimeManager.Speed.X3)
-				_update_time_label()
-			get_viewport().set_input_as_handled()
-		KEY_4:
-			if input_mode == InputMode.DESIGNATE_BUILD:
-				selected_building_id = &"workshop"
-				_refresh_ui_state()
-			get_viewport().set_input_as_handled()
-		KEY_5:
-			if input_mode == InputMode.DESIGNATE_BUILD:
-				selected_building_id = &"dam"
-				_refresh_ui_state()
-			get_viewport().set_input_as_handled()
-		KEY_6:
-			if input_mode == InputMode.DESIGNATE_BUILD:
-				selected_building_id = &"stairs"
-				_refresh_ui_state()
-			get_viewport().set_input_as_handled()
-
-
-func _handle_mouse_button(event: InputEventMouseButton) -> void:
-	if event.button_index == MOUSE_BUTTON_LEFT:
-		if event.pressed:
-			_drag_start = event.position
-			_is_dragging = false
-		else:
-			if _is_dragging:
-				_handle_drag_end(event.position)
-			else:
-				# TD-20: gizli mouse bagimliligi yerine event pozisyonu
-				# (test edilebilir + dokunmatik emulasyonuyla tutarli)
-				_handle_click(_screen_to_world_pos(event.position))
-			_is_dragging = false
-	elif event.button_index == MOUSE_BUTTON_RIGHT and event.pressed:
-		var sel: Variant = _current_selection()
-		if sel != null:
-			var target_cell := world.world_to_cell(get_global_mouse_position())
-			if world.is_cell_inside(target_cell):
-				_manual_move(sel as Colonist, target_cell)
-		get_viewport().set_input_as_handled()
-
-
-func _handle_mouse_motion(event: InputEventMouseMotion) -> void:
-	# TD-14 DUZELTME: Surukleme SADECE sol tus basilirken baslar.
-	# Eskiden tus durumu kontrol edilmiyordu; tek tiklamadan sonra fareyi
-	# gezdirmek "alan seciyorum" algisi yaratiyordu (imlecte dikdortgen geziyordu).
-	# Kural (fare ve dokunmatik ayni):
-	#   bas -> cek (<8px hareket)  = TEK TIK / komut
-	#   basili tut + surukle (>=8px) = ALAN SECIMI
-	if event.button_mask & MOUSE_BUTTON_MASK_LEFT == 0:
-		return
-	if input_mode == InputMode.NORMAL:
-		return   # normal modda surukleme ile alan secilmez
-	if not _is_dragging:
-		if event.position.distance_squared_to(_drag_start) > DRAG_THRESHOLD * DRAG_THRESHOLD:
-			_is_dragging = true
-			redraw_overlays()
-
-
-func _handle_drag_end(end_screen_pos: Vector2) -> void:
-	_apply_rect_selection(_screen_to_world_pos(_drag_start), _screen_to_world_pos(end_screen_pos))
+# B02: klavye kisayollari WorldInputController._handle_key_input'a tasindi.
 
 
 ## Fare ve dokunmatik suruklemenin ortak rect secim mantigi.
@@ -1159,7 +968,11 @@ func _find_adjacent_walkable(cell: Vector2i) -> Vector2i:
 	return Vector2i(-1, -1)
 
 
+## B02: ekran->dunya donusumu input controller'da; dis kullanicilar (overlay/onizleme
+## koddaki drag_preview uclari) buradan servis alir.
 func _screen_to_world_pos(screen_pos: Vector2) -> Vector2:
+	if input_ctl != null:
+		return input_ctl.screen_to_world_pos(screen_pos)
 	var canvas_transform: Transform2D = get_viewport().get_canvas_transform()
 	return canvas_transform.affine_inverse() * screen_pos
 
@@ -1820,18 +1633,14 @@ func redraw_overlays() -> void:
 
 
 func drag_preview_start() -> Vector2:
-	if _is_dragging:
-		return _screen_to_world_pos(_drag_start)
-	if _touch_rect_active:
-		return _touch_rect_start_world
+	if input_ctl != null:
+		return input_ctl.drag_preview_start()
 	return Vector2.ZERO
 
 
 func drag_preview_end() -> Vector2:
-	if _is_dragging:
-		return get_global_mouse_position()
-	if _touch_rect_active:
-		return _touch_rect_cur_world
+	if input_ctl != null:
+		return input_ctl.drag_preview_end()
 	return Vector2.ZERO
 
 

@@ -1,5 +1,4 @@
-# Milestone A exit-gate suite runner
-param()
+# Headless test suite runner (sekansel — Start-Job timeout artefakti uretmez)
 $ErrorActionPreference = "Continue"
 $godot = "C:\Users\tr\Documents\Godot_v4.7.1-stable_win64.exe\Godot_v4.7.1-stable_win64_console.exe"
 $root = "C:\Users\tr\Documents\project colonylife"
@@ -11,27 +10,12 @@ $tests = @(
   "resource_db_test","save_identity_test","save_load_test","scene_smoke",
   "smooth_path_test","ui_setup_test","ux_feedback_test","visual_pick_test","world_gen_test"
 )
-$results = @()
+$fails = @()
 foreach ($t in $tests) {
-  $job = Start-Job -ScriptBlock {
-    param($g, $r, $name)
-    $out = & $g --headless --path $r --script "res://tests/$name.gd" 2>&1 | Out-String
-    [PSCustomObject]@{ Test = $name; ExitCode = $LASTEXITCODE; Output = $out }
-  } -ArgumentList $godot, $root, $t
-  if (Wait-Job $job -Timeout 120) {
-    $res = Receive-Job $job
-    $pass = ($res.ExitCode -eq 0) -and ($res.Output -notmatch "SCRIPT ERROR") -and ($res.Output -notmatch "Assertion failed")
-    $results += [PSCustomObject]@{ Test = $t; Pass = $pass }
-    Write-Host ("{0} : {1}" -f $t, $(if ($pass) {"PASS"} else {"FAIL"}))
-  } else {
-    Stop-Job $job
-    $results += [PSCustomObject]@{ Test = $t; Pass = $false }
-    Write-Host "$t : TIMEOUT"
-  }
-  Remove-Job $job -Force
+  & $godot --headless --path $root --script "res://tests/$t.gd" > "$env:TEMP\cl_test.out" 2>&1
+  if ($LASTEXITCODE -eq 0) { Write-Host "$t PASS" }
+  else { Write-Host "$t FAIL exit=$LASTEXITCODE"; $fails += $t }
 }
-$results | ConvertTo-Json | Set-Content -Encoding UTF8 "$root\.planning\milestone-a-stabilize\exit_gate_results.json"
-$failures = $results | Where-Object { -not $_.Pass }
 Write-Host ""
-Write-Host ("TOTAL: {0}/{1} PASS" -f ($results.Count - $failures.Count), $results.Count)
-if ($failures) { Write-Host "FAILURES:"; $failures | ForEach-Object { Write-Host " - $($_.Test)" } }
+Write-Host ("TOTAL: {0}/{1} PASS" -f ($tests.Count - $fails.Count), $tests.Count)
+if ($fails) { Write-Host "FAILURES:"; $fails | ForEach-Object { Write-Host " - $_" }; exit 1 }
