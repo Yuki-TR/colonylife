@@ -4,6 +4,9 @@
 > Bu belge **yürütmeyi** yönetir: ne yapılacak, ne yapılmayacak, mimari hangi
 > kurallarla büyüyecek. Tasarım detayı GDD'dedir (`docs/GDD.md`); ikisi çelişirse
 > GDD tasarım, bu belge sıra/kural kaynağıdır.
+>
+> **v0.1 sonrası** yürütme (Milestone A-L, TD-23+ teknik borç, kilitli tasarım
+> kararları): `docs/IMPLEMENTATION_PLAN.md`. Bu belgenin §4/§5/§6 kuralları orada da geçerlidir.
 
 ---
 
