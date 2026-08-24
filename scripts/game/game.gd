@@ -65,9 +65,24 @@ const BUILDING_HINT := {
 
 # Designation sistemi
 var input_mode: InputMode = InputMode.NORMAL
-var designated_harvest_cells: Array[Vector2i] = []
-var build_designation_cells: Array[Vector2i] = []
-var selected_building_id: StringName = &"wall"
+# B03: designation verisi + kurallari DesignationController'da; asagidakiler
+# geriye donuk facade (testler/overlay/SaveSystem ayni erisimi korur).
+var designation: DesignationController = null
+var designated_harvest_cells: Array[Vector2i]:
+	get:
+		return designation.harvest_cells
+	set(v):
+		designation.harvest_cells = v
+var build_designation_cells: Array[Vector2i]:
+	get:
+		return designation.build_cells
+	set(v):
+		designation.build_cells = v
+var selected_building_id: StringName:
+	get:
+		return designation.selected_building_id
+	set(v):
+		designation.selected_building_id = v
 
 # B02: jest durumu (drag/touch) + tap/drag semantigi WorldInputController'da.
 # Testler game._is_dragging'i okuyor (TD-14); geriye donuk facade:
@@ -92,6 +107,7 @@ const BODY_COLORS: Array[Color] = [
 func _ready() -> void:
 	save_system = SaveSystem.new(self)
 	input_ctl = WorldInputController.new(self)
+	designation = DesignationController.new(self)
 	_generate_world()
 	_spawn_colonists()
 
@@ -597,39 +613,10 @@ func _unhandled_input(event: InputEvent) -> void:
 # B02: klavye kisayollari WorldInputController._handle_key_input'a tasindi.
 
 
-## Fare ve dokunmatik suruklemenin ortak rect secim mantigi.
-## TD-24: secim ucları gorunum-farkinda donusturulur (yuksek terasta emir
-## gorunen kareye duser); aradaki dikdortgen yine hucre uzayinda taranir.
+## Fare ve dokunmatik suruklemenin ortak rect secim mantigi (B03: controller'da).
+## TD-24: secim ucları gorunum-farkinda donusturulur; dikdortgen hucre uzayinda taranir.
 func _apply_rect_selection(start_world: Vector2, end_world: Vector2) -> void:
-	var start_cell := world.pick_visual_cell(start_world)
-	var end_cell := world.pick_visual_cell(end_world)
-
-	var min_x := mini(start_cell.x, end_cell.x)
-	var max_x := maxi(start_cell.x, end_cell.x)
-	var min_y := mini(start_cell.y, end_cell.y)
-	var max_y := maxi(start_cell.y, end_cell.y)
-
-	match input_mode:
-		InputMode.DESIGNATE_HARVEST:
-			for x in range(min_x, max_x + 1):
-				for y in range(min_y, max_y + 1):
-					var cell := Vector2i(x, y)
-					if _has_tree_at(cell) and cell not in designated_harvest_cells:
-						designated_harvest_cells.append(cell)
-			_confirm_harvest_designations()
-		InputMode.DESIGNATE_BUILD:
-			for x in range(min_x, max_x + 1):
-				for y in range(min_y, max_y + 1):
-					var cell := Vector2i(x, y)
-					if cell not in build_designation_cells:
-						build_designation_cells.append(cell)
-			_confirm_build_designations()
-		InputMode.CANCEL:
-			for x2 in range(min_x, max_x + 1):
-				for y2 in range(min_y, max_y + 1):
-					_cancel_at(Vector2i(x2, y2))
-
-	redraw_overlays()
+	designation.apply_rect_selection(start_world, end_world)
 
 
 func _handle_click(world_position: Vector2) -> void:
@@ -737,71 +724,31 @@ func _on_colonist_move_failed(c: Colonist) -> void:
 
 # === DESIGNATION CONFIRM ===
 
+# B03: designation confirm/cancel/prune + is uretimi DesignationController'da.
+# Facade imzalar korunur (SaveSystem/remote/tap yollari bunlari cagirir).
+
 func _confirm_harvest_designations() -> void:
-	for cell in designated_harvest_cells:
-		var obj: WorldObject = _get_tree_at(cell)
-		if obj == null:
-			continue
-		# B10: yalniz PENDING degil, ASSIGNED/IN_PROGRESS isleri de kapla;
-		# ayni agaca ikinci kesim isi acilamaz.
-		if job_manager.find_harvest_by_tree(cell) != null:
-			continue
-		_create_harvest_job(obj)
+	designation.confirm_harvest_designations()
 
 
 func _confirm_build_designations() -> void:
-	for cell in build_designation_cells:
-		# B10: find_build_at PENDING + IN_PROGRESS ikisini tarar (çift insa işi yok)
-		if job_manager.find_build_at(cell) != null:
-			continue
-		_create_build_job(cell)
+	designation.confirm_build_designations()
 
 
 ## IPTAL MODU: hucredeki kesim/insa emrini kaldirir; isi de durdurur.
 ## TD-20: agac zaten kesilmis olsa bile hayalet isaret temizlenir.
 func _cancel_at(cell: Vector2i) -> bool:
-	var did := false
-	# kesim isareti: agac duruyor olmasa da kaldir (hayalet X kaynagi buydu)
-	if cell in designated_harvest_cells:
-		designated_harvest_cells.erase(cell)
-		did = true
-	var hj := job_manager.find_harvest_by_tree(cell)
-	if hj != null:
-		_abort_job(hj)
-		did = true
-	# insa emri
-	if cell in build_designation_cells:
-		build_designation_cells.erase(cell)
-		did = true
-	var bj := job_manager.find_build_at(cell)
-	if bj != null:
-		_abort_job(bj)
-		did = true
-	return did
+	return designation.cancel_at(cell)
 
 
 ## Isi kuyruktan cikarir; uzerinde calisan kolonisti de serbest birakir.
 func _abort_job(job: Job) -> void:
-	var worker := job.assigned_colonist
-	job_manager.cancel_job(job)   # rezerv iadesi sinyali burada isler
-	if worker != null and worker.current_job == job:
-		worker.cancel_current_job()
+	designation._abort_job(job)
 
 
 ## TD-17: isi biten/kaybolan emirlerin hayalet isaretlerini temizler.
 func _prune_stale_designations() -> void:
-	var i := designated_harvest_cells.size() - 1
-	while i >= 0:
-		var cell := designated_harvest_cells[i]
-		if not _has_tree_at(cell) or job_manager.find_harvest_by_tree(cell) == null:
-			designated_harvest_cells.remove_at(i)
-		i -= 1
-	var k := build_designation_cells.size() - 1
-	while k >= 0:
-		var bcell := build_designation_cells[k]
-		if job_manager.find_build_at(bcell) == null:
-			build_designation_cells.remove_at(k)
-		k -= 1
+	designation.prune_stale_designations()
 
 
 func _deselect_all() -> void:
@@ -812,69 +759,33 @@ func _deselect_all() -> void:
 # === JOB CREATION ===
 
 func _create_harvest_job(obj: WorldObject) -> void:
-	var adjacent := _find_adjacent_walkable(obj.cell)
-	if adjacent == Vector2i(-1, -1):
-		return
-	var harvest_job := Job.new(Job.Type.HARVEST, adjacent)
-	harvest_job.work_duration = obj.harvest_work_duration
-	harvest_job.output_resource_id = obj.output_resource_id
-	harvest_job.output_amount = obj.output_amount
-	harvest_job.harvest_target = obj
-	job_manager.add_job(harvest_job)
+	designation.create_harvest_job(obj)
 
 
 func _create_build_job(cell: Vector2i) -> void:
-	# su uzerindeki mevcut atamayi kontrol etmeden once yerlesim kurallari
-	var probe := BuildBlueprint.new(selected_building_id)
-	if not _can_place_building(selected_building_id, cell):
-		return
-	var def: Dictionary = probe.get_def()
-	if def.is_empty():
-		return
-	var build_job := Job.new(Job.Type.BUILD, cell)
-	build_job.work_duration = probe.get_work_duration()
-	build_job.building_id = selected_building_id
-	build_job.cost = probe.get_cost().duplicate()
-	build_job.needs_materials = not _stockpile_covers(build_job.cost)
-	if not build_job.needs_materials:
-		# B1: stoku yeten is DE dogustan rezerve olur; aksi halde tamamlaninca
-		# hicbir yerden odun dusmez (bedava insa) ve stoklu/stoksuz yollar
-		# farkli davranirdi.
-		_reserve_cost(build_job)
-	job_manager.add_job(build_job)
+	designation.create_build_job(cell)
 
 
 ## Verilen hucredeki insa isini dondurur (overlay 'malzeme bekliyor' gosterimi icin).
 func build_job_at(cell: Vector2i) -> Job:
-	for j in job_manager.get_pending_jobs():
-		if j.type == Job.Type.BUILD and j.target_cell == cell:
-			return j
-	var prog := job_manager.get_in_progress_job_of_type_at(cell, Job.Type.BUILD)
-	return prog
+	return designation.build_job_at(cell)
 
 
 # === EKONOMI (Faz 3) ===
+# B03: maliyet kapisi + rezervasyon DesignationController'da; facade korunur.
 
 func _stockpile_covers(cost: Dictionary) -> bool:
-	for id: StringName in cost:
-		if not stockpile.has_resource(id, int(cost[id])):
-			return false
-	return true
+	return designation.stockpile_covers(cost)
 
 
 ## Maliyeti depodan duser ve rezerve isaretler.
 func _reserve_cost(job: Job) -> void:
-	for id: StringName in job.cost:
-		stockpile.withdraw(id, int(job.cost[id]))
-	job.reserved = true
+	designation.reserve_cost(job)
 
 
 ## Malzeme bekleyen isleri depo yeterli olunca serbest birakir.
 func _unblock_material_jobs() -> void:
-	for j in job_manager.get_pending_jobs():
-		if j.needs_materials and _stockpile_covers(j.cost):
-			_reserve_cost(j)
-			j.needs_materials = false
+	designation.unblock_material_jobs()
 
 
 ## Atolye varsa ve girdi hazirsa tek PRODUCE isi kuyruga birakir.
@@ -909,23 +820,9 @@ func _try_create_production() -> void:
 	job_manager.add_job(job)
 
 
-## Yerlesim kurallari: baraj -> yalniz su; merdiven -> dik kenar komşusu şart;
-## B9: diger yapilar NE suya NE de dunya nesnesinin (agac/tas/calı) ustune kurulur.
+## Yerlesim kurallari (B03: DesignationController'a tasindi; facade).
 func _can_place_building(building_id: StringName, cell: Vector2i) -> bool:
-	if not world.is_cell_inside(cell):
-		return false
-	match building_id:
-		&"dam":
-			return world.get_cell_type(cell) == WorldGrid.TileType.WATER
-		&"stairs":
-			if world.get_cell_type(cell) == WorldGrid.TileType.WATER:
-				return false
-			return world.has_cliff_edge_at(cell)
-		_:
-			if world.get_cell_type(cell) == WorldGrid.TileType.WATER:
-				return false
-			# agac/tas/cali ile bina ayni hucrede UST USTE yasayamaz
-			return _get_tree_at(cell) == null
+	return designation.can_place_building(building_id, cell)
 
 
 func _create_haul_job(item: WorldItem) -> void:

@@ -8,8 +8,8 @@ Her çıkarım ayrı commit + test; mevcut davranış sözleşmesi korunur.
 ## Durum göstergesi
 - [x] Plan kuruldu (2026-08-24)
 - [x] B01 — SaveSystem çıkarımı (A04 mantığı `scripts/game/save_system.gd`'e)
-- [ ] B02 — WorldInputController (input semantiği, tap/drag/mod tablosu)
-- [ ] B03 — DesignationController (harvest/build designation durumu)
+- [x] B02 — WorldInputController (input semantiği, tap/drag/mod tablosu)
+- [x] B03 — DesignationController (harvest/build designation durumu)
 - [ ] B04 — RaidDirector (raid timer + spawn + tepki)
 - [ ] B05 — MigrationDirector (göçmen periyodu)
 - [ ] B06 — NeedDirector (kişisel ihtiyaç niyet zinciri tetikleyicisi)
