@@ -109,6 +109,7 @@ func _ready() -> void:
 	input_ctl = WorldInputController.new(self)
 	designation = DesignationController.new(self)
 	raid_director = RaidDirector.new(self)
+	migration = MigrationDirector.new(self)
 	_generate_world()
 	_spawn_colonists()
 
@@ -151,9 +152,16 @@ func _ready() -> void:
 
 const COLONIST_COUNT := 3
 # FAZ 5: koloni buyumesi
-const MAX_COLONISTS := 12
-const MIGRATION_PERIOD := 90.0
-var _migration_timer: float = MIGRATION_PERIOD
+# B05: gocmen durumu/dongusu MigrationDirector'da; asagidakiler geriye donuk
+# facade (migration_test + SaveSystem ayni erisimi korur).
+const MAX_COLONISTS := MigrationDirector.MAX_COLONISTS
+const MIGRATION_PERIOD := MigrationDirector.MIGRATION_PERIOD
+var migration: MigrationDirector = null
+var _migration_timer: float:
+	get:
+		return migration.timer
+	set(v):
+		migration.timer = v
 
 # FAZ 6: akin
 # B04: akin durumu + spawn/tepki dongusu RaidDirector'da; asagidakiler geriye
@@ -261,24 +269,9 @@ func _spawn_colonist(display_name: String, color: Color, cell: Vector2i) -> Colo
 	return c
 
 
-## FAZ 5: harita kenarindan yeni yerlesimci gelir.
+## FAZ 5: harita kenarindan yeni yerlesimci gelir (B05: MigrationDirector'da).
 func _spawn_migrant() -> void:
-	if colonists.size() >= MAX_COLONISTS:
-		return
-	var cell := _edge_cell()
-	if cell.x < 0:
-		return
-	var taken: Array[String] = []
-	for c in colonists:
-		taken.append(c.display_name)
-	var rng := RandomNumberGenerator.new()
-	rng.randomize()
-	var nm := NameGenerator.pick_unique(rng, taken)
-	var c2 := _spawn_colonist(nm, BODY_COLORS[colonists.size() % BODY_COLORS.size()], cell)
-	c2.brave = (randi() % 100) < 35   # yeni gelen icin tek zar (load'da ZAR ATILMAZ)
-	if autosave_label != null:
-		autosave_label.text = "Yeni gocmen: %s" % nm
-	_remote_log("gocmen geldi: " + nm)
+	migration.spawn_migrant()
 
 
 ## Kenarda rastgele yurunebilir hucre; yoksa (-1,-1).
@@ -884,12 +877,8 @@ func _physics_process(delta: float) -> void:
 			if autosave_label != null:
 				autosave_label.text = "oto-kayit: %s" % Time.get_time_string_from_system().substr(0, 5)
 
-	# FAZ 5: gocmen eventi (oyun-zamaninda periyodik; sinirli sayida kolonist)
-	if colonists.size() < MAX_COLONISTS and time_manager.get_time_scale() > 0.0:
-		_migration_timer -= delta * time_manager.get_time_scale()
-		if _migration_timer <= 0.0:
-			_migration_timer = MIGRATION_PERIOD
-			_spawn_migrant()
+	# FAZ 5: gocmen eventi (B05: MigrationDirector)
+	migration.tick(delta)
 
 	# FAZ 7: gun/gece ilerleyisi + gokyuzu rengi + saat
 	# TD-27: isik faktoru ARTIK yalnizca IS verimliligine girer (work_speed_modifier);
