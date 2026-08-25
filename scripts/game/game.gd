@@ -25,9 +25,14 @@ var stockpile: StockpileZone = StockpileZone.new()
 var world_objects: Array[WorldObject] = []
 var world_items: Array[WorldItem] = []
 
-# Otonom ihtiyac niyetleri: Colonist -> {"kind": StringName}
-# Kolonist depoya yururken/yerken normal is atanmasin diye kilit gorevi gorur.
-var _personal_intents: Dictionary = {}
+# B06: kisisel ihtiyac niyet zinciri NeedDirector'da; asagidaki geriye
+# donuk facade (autonomy/day_night testleri + SaveSystem ayni erisimi korur).
+var need_dir: NeedDirector = null
+var _personal_intents: Dictionary:
+	get:
+		return need_dir.intents
+	set(v):
+		need_dir.intents = v
 
 # Ekonomi (Faz 3): atolye hucreleri + uretim tetikleyici soguma sayaci
 var workshop_cells: Array[Vector2i] = []
@@ -110,6 +115,7 @@ func _ready() -> void:
 	designation = DesignationController.new(self)
 	raid_director = RaidDirector.new(self)
 	migration = MigrationDirector.new(self)
+	need_dir = NeedDirector.new(self)
 	_generate_world()
 	_spawn_colonists()
 
@@ -1159,82 +1165,18 @@ func _try_assign_idle_colonists() -> void:
 			c.assign_job(job)
 
 
-## Ihtiyac onceligi: true donerse bu frame normal is verilmez.
+## Ihtiyac onceligi (B06: NeedDirector'da; facade).
 func _try_start_personal_need(c: Colonist) -> bool:
-	if raid_active and raiders.size() > 0:
-		return false   # akin sirasinda kisisel is durur; kac/savas oncelikli
-	var action := c.request_personal_action(_is_night())
-	match action:
-		&"":
-			return false
-		&"eat":
-			if not stockpile.has_resource(&"food"):
-				# depoda yemek yok: ac kolonist icin en yakin caliyi OTO tasarlama.
-				# Zincir: tasarim -> HARVEST -> yere duser -> HAUL -> depo ->
-				# sonraki ihtiyac dongusunda yer. RimWorld tarzi tam otomasyon.
-				_auto_designate_food_bush(c)
-				return false
-			var dest := stockpile.get_center_cell()
-			if dest == Vector2i(-1, -1):
-				return false
-			if dest == world.world_to_cell(c.global_position):
-				# zaten depoda: yerinde ye
-				if stockpile.withdraw(&"food", 1) > 0:
-					_personal_intents[c] = {"kind": &"eat"}
-					c.start_eating(1.8)
-					return true
-				return false
-			c.move_to_cell(dest)
-			# B3: yemek YURUYUS BITINCE dusulur (atomik tuketim). Yol yuruyen
-			# kolonist manuel emir/olum/load ile kesilirse depo etkilenmez;
-			# eski kodda yoldan once dusulen yemek buharlasiyordu.
-			if c.state == Colonist.State.MOVING:
-				_personal_intents[c] = {"kind": &"eat"}
-				return true
-			return false
-		&"sleep":
-			# v1: yerinde uyur (yatak objesi sonraki faza)
-			_personal_intents[c] = {"kind": &"sleep"}
-			c.start_sleeping(4.0)
-			return true
-	return false
+	return need_dir.try_start_personal_need(c)
 
 
 func _on_personal_action_finished(action: StringName, c: Colonist) -> void:
-	_personal_intents.erase(c)
+	need_dir.on_personal_action_finished(action, c)
 
 
-const MAX_AUTO_BUSH_DESIGNS := 2   # ayni anda kuyrukta bekleyen oto-yiyecek isi ustu
-
-## Ac kolonist + bos depo: en yakin ulasilabilir caliyi oyuncu emri gibi tasarlar.
-## Mekanizma yeniden kullanimi: HARVEST + HAUL zaten var; burada yalniz tetik var.
-## Cift tasari engeli: mevcut tasarim listesi + is kuyrugu kontrolu.
+## Ac kolonist + bos depo icin oto-cali tasari (B06: NeedDirector'da; facade).
 func _auto_designate_food_bush(c: Colonist) -> void:
-	var pending_harvest := 0
-	for j in job_manager.get_pending_jobs():
-		if j.type == Job.Type.HARVEST:
-			pending_harvest += 1
-	if pending_harvest >= MAX_AUTO_BUSH_DESIGNS:
-		return   # yiyecek zinciri zaten calisiyor
-	var cpos: Vector2 = c.global_position
-	var bushes: Array = []
-	for o in world_objects:
-		if o.object_type == WorldObject.ObjectType.BUSH \
-				and not (designated_harvest_cells as Array).has(o.cell) \
-				and not _is_unreachable("harvest:" + str(o.cell)) \
-				and job_manager.find_harvest_by_tree(o.cell) == null:
-			bushes.append(o)
-	bushes.sort_custom(func(a, b):
-		return (a as Node2D).global_position.distance_squared_to(cpos) \
-			< (b as Node2D).global_position.distance_squared_to(cpos))
-	for o in bushes:
-		var before := job_manager.get_job_count()
-		_create_harvest_job(o)
-		if job_manager.get_job_count() > before:
-			designated_harvest_cells.append((o as WorldObject).cell)
-			redraw_overlays()
-			_remote_log("oto-forage: cali tasarim " + str((o as WorldObject).cell))
-			return   # dongu basina bir tane: taskinligi onler
+	need_dir.auto_designate_food_bush(c)
 
 
 func _auto_create_haul_jobs() -> void:
@@ -1255,13 +1197,9 @@ func _auto_create_haul_jobs() -> void:
 
 func _on_colonist_arrived(c: Colonist) -> void:
 	if c.current_job == null:
-		# kisisel niyet varsa (depoya yemek icin yurume) burada tamamlanir.
+		# B06: yemek niyeti (depoya yurume) NeedDirector'da tamamlanir.
 		# B3: yemek VARINCA dusulur; depo bu arada bosaldiysa kimse zarar etmez.
-		if _personal_intents.has(c) and (_personal_intents[c] as Dictionary).get("kind") == &"eat":
-			_personal_intents.erase(c)
-			if stockpile.withdraw(&"food", 1) > 0:
-				c.start_eating(1.8)
-			# yemek yok: niyet dustu, kolonist IDLE; sonraki dongude zincir yeniden kurulur
+		need_dir.on_arrived_eat_intent(c)
 		return
 	if c.current_job.type == Job.Type.MOVE:
 		job_manager.complete_job(c.current_job)
