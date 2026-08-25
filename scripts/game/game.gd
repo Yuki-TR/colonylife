@@ -52,15 +52,9 @@ var weather_layer: WeatherLayer = null
 # director'lar ve ic kod bu imzayi kullanmaya devam eder).
 var dev_qa: DevQaController = null
 
-# Insa modu etiketinde Turkce bina adlari + yerlesim kisitlari
-const BUILDING_TR := {
-	&"wall": "Duvar", &"floor": "Zemin", &"stockpile": "Depo",
-	&"workshop": "Atolye", &"dam": "Baraj", &"stairs": "Merdiven",
-}
-const BUILDING_HINT := {
-	&"dam": " (sadece SUYA kurulur)",
-	&"stairs": " (sadece DIK KENARA)",
-}
+# B09: HUD widget kurulumu + mod/kaynak tazelemesi HudSetup'ta
+# (BUILDING_TR/BUILDING_HINT de oraya tasindi).
+var hud_setup: HudSetup = null
 
 # Designation sistemi
 var input_mode: InputMode = InputMode.NORMAL
@@ -118,6 +112,7 @@ func _ready() -> void:
 	migration = MigrationDirector.new(self)
 	need_dir = NeedDirector.new(self)
 	dev_qa = DevQaController.new(self)
+	hud_setup = HudSetup.new(self)
 	_generate_world()
 	_spawn_colonists()
 
@@ -460,46 +455,9 @@ func _set_input_mode(mode: InputMode) -> void:
 # modulate gibi durum yazarlari. Mod degisimi gibi sik cagri noktalari SADECE
 # refresh'i cagirir; aksi halde panel/overlay birikir ve sinyaller cogalir.
 
-## Bir kez: HUD widget'larini yaratir (kaynak paneli + etiketler).
+## Bir kez: HUD widget'larini yaratir (B09: HudSetup'ta; kaynak paneli + etiketler).
 func _setup_ui_once() -> void:
-	# kaynak paneli: baslik + her kaynak ayri satir (sol ust, mod etiketinin alti)
-	res_panel = PanelContainer.new()
-	res_panel.position = Vector2(10, 84)
-	var psb := StyleBoxFlat.new()
-	psb.bg_color = Color(0.05, 0.05, 0.07, 0.70)
-	psb.set_corner_radius_all(5)
-	psb.content_margin_left = 8.0
-	psb.content_margin_right = 8.0
-	psb.content_margin_top = 4.0
-	psb.content_margin_bottom = 4.0
-	res_panel.add_theme_stylebox_override("panel", psb)
-	var vbox := VBoxContainer.new()
-	vbox.add_theme_constant_override("separation", 0)
-	res_panel.add_child(vbox)
-	var title := Label.new()
-	title.text = "Depo"
-	title.add_theme_font_size_override("font_size", 12)
-	title.add_theme_color_override("font_color", Color(1, 0.85, 0.4))
-	vbox.add_child(title)
-	for id in ResourceDB.all_ids():
-		var row := Label.new()
-		row.add_theme_font_size_override("font_size", 14)
-		vbox.add_child(row)
-		_res_rows[id] = row
-	$HUD.add_child(res_panel)
-
-	# oto-kayit gostergesi (kaynak panelinin alti)
-	autosave_label = Label.new()
-	autosave_label.position = Vector2(10, 226)
-	autosave_label.add_theme_font_size_override("font_size", 11)
-	autosave_label.add_theme_color_override("font_color", Color(0.7, 0.9, 0.7, 0.85))
-	$HUD.add_child(autosave_label)
-
-	clock_label = Label.new()
-	clock_label.position = Vector2(10, 196)
-	clock_label.add_theme_font_size_override("font_size", 13)
-	clock_label.add_theme_color_override("font_color", Color(0.95, 0.92, 0.80))
-	$HUD.add_child(clock_label)
+	hud_setup.setup_once()
 
 
 ## Bir kez: HUD save/load butonu sinyallerini baglar (yeniden baglama birikmez).
@@ -533,29 +491,9 @@ func _setup_dev_qa_once() -> void:
 
 
 ## Sik cagrilan durum tazelemesi: HICBIR node yaratmaz, HICBIR sinyal baglamaz.
+## B09: implementasyon HudSetup'ta; facade imzasi korunur (ui_setup_test cagirir).
 func _refresh_ui_state() -> void:
-	if mobile_hud != null:
-		mobile_hud.set_mode_ui(input_mode)
-		mobile_hud.set_building_ui(selected_building_id)
-		mobile_hud.set_build_row_visible(input_mode == InputMode.DESIGNATE_BUILD)
-
-	if mode_label == null:
-		return
-	match input_mode:
-		InputMode.NORMAL:
-			mode_label.text = "MOD: Normal | H=Kes B=Insa Esc=Cik"
-			mode_label.modulate = Color.WHITE
-		InputMode.DESIGNATE_HARVEST:
-			mode_label.text = "KESIM EMRI - Agaclarla tikla/surukle | Esc=Iptal"
-			mode_label.modulate = Color(1.0, 0.6, 0.3)
-		InputMode.DESIGNATE_BUILD:
-			var bname: String = BUILDING_TR.get(selected_building_id, str(selected_building_id))
-			var hint: String = BUILDING_HINT.get(selected_building_id, "")
-			mode_label.text = "INSA: %s%s - kareye tikla | 1-6 Esc=Iptal" % [bname, hint]
-			mode_label.modulate = Color(0.3, 0.8, 1.0)
-		InputMode.CANCEL:
-			mode_label.text = "IPTAL MODU - isaretli agac/yapiya tikla veya surukle | C/Esc=Cik"
-			mode_label.modulate = Color(1.0, 0.45, 0.35)
+	hud_setup.refresh_input_mode(int(input_mode), selected_building_id)
 
 
 # === INPUT ===
@@ -911,31 +849,14 @@ func _remote_log(msg: String) -> void:
 	dev_qa.write_log(msg)
 
 
-## Depo icerigi paneli: her kaynak ayri satir, kaynak rengiyle.
+## Depo icerigi paneli (B09: HudSetup'ta; facade).
 func _update_resource_label() -> void:
-	if res_panel == null:
-		return
-	for id: StringName in _res_rows:
-		var row: Label = _res_rows[id]
-		var amount := int(stockpile.inventory.get(id, 0))
-		var def := ResourceDB.get_def(id)
-		var nm := ResourceDB.display_name(id)
-		if def != null and def.display_name_tr != "":
-			nm = def.display_name_tr
-		row.text = "%s: %d" % [nm, amount]
-		row.add_theme_color_override(
-			"font_color",
-			Color(1, 1, 1, 0.55) if amount == 0 else Color(1, 0.98, 0.92)
-		)
+	hud_setup.refresh_resource_rows()
 
 
-## Test/UI icin tek satir ozet.
+## Test/UI icin tek satir ozet (B09: HudSetup'ta; facade — ux_feedback_test cagirir).
 func resource_summary_text() -> String:
-	var parts: Array[String] = []
-	for id: StringName in _res_rows:
-		var row: Label = _res_rows[id]
-		parts.append(row.text)
-	return " | ".join(parts)
+	return hud_setup.resource_summary_text()
 
 
 func _try_assign_idle_colonists() -> void:
