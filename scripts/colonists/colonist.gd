@@ -17,6 +17,7 @@ signal work_completed()
 signal personal_action_finished(action: StringName)
 signal critical_need(kind: StringName)
 signal died(who: Node)
+signal damaged(who: Node, amount: float)   # B08: event bus icin sim sinyali
 
 const SPRITE_IDLE: Texture2D = preload("res://assets/tiles/colonist_idle.png")
 const SPRITE_WALK_0: Texture2D = preload("res://assets/tiles/colonist_walk_0.png")
@@ -165,6 +166,7 @@ func take_damage(dmg: float) -> void:
 		return
 	hp = maxf(0.0, hp - dmg)
 	queue_redraw()
+	damaged.emit(self, dmg)
 	if hp <= 0.0:
 		died.emit(self)
 

@@ -103,7 +103,14 @@ const BODY_COLORS: Array[Color] = [
 ]
 
 
+# B08: sim -> presentation olay koprusu (game events bus).
+var events: GameEvents = null
+
+
 func _ready() -> void:
+	events = GameEvents.new()
+	events.name = "Events"
+	add_child(events)
 	save_system = SaveSystem.new(self)
 	input_ctl = WorldInputController.new(self)
 	designation = DesignationController.new(self)
@@ -267,6 +274,9 @@ func _spawn_colonist(display_name: String, color: Color, cell: Vector2i) -> Colo
 	c.work_completed.connect(_on_colonist_work_done.bind(c))
 	c.personal_action_finished.connect(_on_personal_action_finished.bind(c))
 	c.died.connect(_on_colonist_died)
+	# B08: sim sinyali -> bus rebroadcast (sunum katmani kolonist icini bilmez)
+	c.damaged.connect(
+		func(who: Node, amount: float) -> void: events.colonist_damaged.emit(who, amount))
 	return c
 
 
@@ -358,6 +368,7 @@ func _on_colonist_died(c: Colonist) -> void:
 	for other in colonists:
 		other.needs.mood = maxf(0.0, other.needs.mood - 25.0)
 	_remote_log("kolonist OLDU: " + c.display_name)
+	events.colonist_died.emit(c)
 	c.queue_free()
 
 
@@ -627,6 +638,7 @@ func _manual_move(colonist: Colonist, target_cell: Vector2i) -> void:
 	job_manager.add_job(move_job)
 	move_job.assign(colonist)
 	colonist.assign_job(move_job)
+	events.job_started.emit(move_job, colonist)   # B08
 
 
 ## B4: eldeki esyayi bulundugu hucreye geri birakir (iptal/olum/yol hatasi).
@@ -636,6 +648,7 @@ func _drop_carried_to_ground(c: Colonist) -> void:
 		return
 	var item: Dictionary = c.drop_carried()
 	_spawn_item(item["id"], int(item["amount"]), c.get_cell_approx())
+	events.item_dropped.emit(item["id"], int(item["amount"]), c.get_cell_approx())   # B08
 
 
 # Ulasilamaz hedef susturmasi (B2/B10 takibi): is uretimi/arama dongulerinin
@@ -938,6 +951,7 @@ func _try_assign_idle_colonists() -> void:
 		var job: Job = job_manager.try_assign_idle_colonist(c)
 		if job != null:
 			c.assign_job(job)
+			events.job_started.emit(job, c)   # B08
 
 
 ## Ihtiyac onceligi (B06: NeedDirector'da; facade).
@@ -987,6 +1001,7 @@ func _on_colonist_arrived(c: Colonist) -> void:
 			if ref != null and is_instance_valid(ref):
 				var item := ref as WorldItem
 				c.pickup_item(item.resource_id, item.amount)
+				events.item_picked.emit(item.resource_id, item.amount, c)   # B08
 				_remove_item(item)
 				c.move_to_cell(haul_job.destination_cell)
 			else:
@@ -1023,6 +1038,7 @@ func _on_colonist_work_done(c: Colonist) -> void:
 			if tref != null and is_instance_valid(tref):
 				var obj := tref as WorldObject
 				_spawn_item(job.output_resource_id, job.output_amount, obj.cell)
+				events.crop_harvested.emit(job.output_resource_id, job.output_amount, obj.cell)   # B08
 				_remove_object(obj)
 				designated_harvest_cells.erase(obj.cell)
 		elif job.type == Job.Type.BUILD:
@@ -1044,6 +1060,7 @@ func _on_job_completed(job: Job) -> void:
 			var dest: Vector2i = job.destination_cell
 			if dest == Vector2i(-1, -1) or not stockpile.deposit_to(dest, item["id"], int(item["amount"])):
 				stockpile.deposit(item["id"], int(item["amount"]))
+	events.job_completed.emit(job)   # B08
 
 
 ## Iptal edilen is rezerv yaptiysa depoya iade eder.
@@ -1057,6 +1074,7 @@ func _on_job_cancelled(job: Job) -> void:
 func _complete_build(cell: Vector2i, building_id: StringName) -> void:
 	_apply_building(building_id, cell)
 	built_buildings.append({"id": building_id, "cell": cell})   # Faz 4 kaydi
+	events.building_completed.emit(building_id, cell)           # B08
 
 
 ## Binanin dunya taraf etkileri (tile + kayit listeleri).

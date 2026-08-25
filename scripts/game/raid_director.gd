@@ -70,6 +70,8 @@ func start() -> void:
 	if _g.autosave_label != null:
 		_g.autosave_label.text = "AKIN! %d dusman" % raiders.size()
 	_g._remote_log("RAID basladi: %d dusman" % raiders.size())
+	if _g.events != null:
+		_g.events.raid_started.emit(raiders.size())   # B08
 
 
 func on_raider_died(r: Raider) -> void:
