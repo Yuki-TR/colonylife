@@ -47,16 +47,10 @@ var overlay: OverlayLayer = null
 # FAZ 7: hava atmosfer katmani (dunya ustunde, HUD altinda; yalnizca gorsel)
 var weather_layer: WeatherLayer = null
 
-# Gorsel QA araci: COLONY_SHOT=<yol> ile baslatilirsa 3 sn sonra ekran
-# goruntusunu kaydedip kapanir (pencereler arasinda kaybolan dogrulama icin).
-var _shot_path: String = ""
-var _shot_timer: float = -1.0
-
-# UZAKTAN KUMANDA (QA): COLONY_REMOTE=1 ile acilirsa shots/cmd.txt dinler;# her satir bir komut: mode/click/harvest/sel/buildat/shot/dump/log
-# Ajan boylece oyunu kendim oynayip goruntulerle dogrular.
-var _remote := false
-var _remote_timer: float = 0.0
-var _remote_dir: String = ""
+# B07: gorsel QA (COLONY_SHOT) + uzaktan kumanda (COLONY_REMOTE) hatlari
+# DevQaController'da; game yalnizca _remote_log fasadini sunar (SaveSystem,
+# director'lar ve ic kod bu imzayi kullanmaya devam eder).
+var dev_qa: DevQaController = null
 
 # Insa modu etiketinde Turkce bina adlari + yerlesim kisitlari
 const BUILDING_TR := {
@@ -116,6 +110,7 @@ func _ready() -> void:
 	raid_director = RaidDirector.new(self)
 	migration = MigrationDirector.new(self)
 	need_dir = NeedDirector.new(self)
+	dev_qa = DevQaController.new(self)
 	_generate_world()
 	_spawn_colonists()
 
@@ -521,17 +516,9 @@ func _setup_overlay_once() -> void:
 	add_child(overlay)
 
 
-## Bir kez: gorsel QA / uzaktan kumanda hatlari (env ile acilir).
+## Bir kez: gorsel QA / uzaktan kumanda hatlari (B07: DevQaController'da).
 func _setup_dev_qa_once() -> void:
-	_shot_path = OS.get_environment("COLONY_SHOT")
-	if _shot_path != "":
-		_shot_timer = 3.0
-
-	if OS.get_environment("COLONY_REMOTE") == "1":
-		_remote = true
-		_remote_dir = ProjectSettings.globalize_path("res://shots/")
-		DirAccess.make_dir_recursive_absolute(_remote_dir)
-		_remote_log("remote acildi; seed=" + str(active_seed))
+	dev_qa.setup()
 
 
 ## Sik cagrilan durum tazelemesi: HICBIR node yaratmaz, HICBIR sinyal baglamaz.
@@ -867,13 +854,6 @@ func _physics_process(delta: float) -> void:
 			redraw_overlays()
 			break
 
-	# zamanlanmis ekran goruntusu (gorsel QA)
-	if _shot_timer > 0.0:
-		_shot_timer -= delta
-		if _shot_timer <= 0.0:
-			_shot_timer = -1.0   # tek atis
-			_take_shot()
-
 # oto-kayit (oyun-zamaninda 60 sn; pause'ta saymaz)
 	if time_manager.get_time_scale() > 0.0:
 		_autosave_timer -= delta * time_manager.get_time_scale()
@@ -907,220 +887,15 @@ func _physics_process(delta: float) -> void:
 	# FAZ 6: akin yonetmeni (B04: RaidDirector)
 	raid_director.tick(delta)
 
-	# uzaktan komut dosyasi yoklamasi (SIRALI: her satir bitmeden digeri baslamaz)
-	if _remote:
-		_remote_timer -= delta
-		if _remote_timer <= 0.0:
-			_remote_timer = 0.25
-			_remote_poll()
-
-
-## Frame cizimi bitince kopya alir; aksi halde GL siyah dondurebiliyor.
-func _take_shot() -> void:
-	await RenderingServer.frame_post_draw
-	var img := get_viewport().get_texture().get_image()
-	if img != null:
-		img.save_png(_shot_path)
-		print("[SHOT] kaydedildi: ", _shot_path)
-	get_tree().quit()
+	# B07: gorsel QA shot sayaci + uzaktan komut yoklamasi
+	dev_qa.tick(delta)
 
 
 # === UZAKTAN KUMANDA (QA) ===
+# B07: implementasyon DevQaController'da; dis baglanti ayni imza ile kalir.
 
 func _remote_log(msg: String) -> void:
-	var f := FileAccess.open(_remote_dir + "log.txt", FileAccess.READ_WRITE)
-	if f == null:
-		f = FileAccess.open(_remote_dir + "log.txt", FileAccess.WRITE)
-	else:
-		f.seek_end()
-	f.store_line("[t+%6.1f] %s" % [Time.get_ticks_msec() / 1000.0, msg])
-	f.close()
-
-
-func _remote_poll() -> void:
-	var f := _remote_dir + "cmd.txt"
-	if not FileAccess.file_exists(f):
-		return
-	var txt := FileAccess.get_file_as_string(f)
-	DirAccess.remove_absolute(f)
-	for line in txt.split("\n", false):
-		await _remote_exec(line.strip_edges())   # sirali yurutme (TD-22)
-
-
-func _remote_exec(line: String) -> void:
-	await _remote_exec_inner(line)
-
-
-## async: pressui icin layout oturmasini bekleyebilir.
-func _remote_exec_inner(line: String) -> void:
-	var p := line.split(" ")
-	match p[0]:
-		"mode":
-			_set_input_mode(int(p[1]))
-			_remote_log("mode=" + p[1])
-		"sel":
-			selected_building_id = StringName(p[1])
-			_refresh_ui_state()
-			_remote_log("secili bina=" + p[1])
-		"harvest":
-			var cell := Vector2i(int(p[1]), int(p[2]))
-			if _has_tree_at(cell):
-				designated_harvest_cells.append(cell)
-				_confirm_harvest_designations()
-				redraw_overlays()
-				_remote_log("harvest emri: " + str(cell))
-			else:
-				_remote_log("harvest HATA: agac yok " + str(cell))
-		"buildat":
-			var before_cnt := job_manager.get_job_count()
-			_create_build_job(Vector2i(int(p[1]), int(p[2])))
-			_remote_log("insa tasari %s,%s secili=%s olusan=%s" % [
-				p[1], p[2], selected_building_id,
-				str(job_manager.get_job_count() > before_cnt)])
-		"cancelat":
-			_set_input_mode(3)
-			_cancel_at(Vector2i(int(p[1]), int(p[2])))
-			_set_input_mode(0)
-			_remote_log("iptal: %s %s" % [p[1], p[2]])
-		"harvestnear":
-			var want := int(p[1])
-			var cpos: Vector2 = colonists[0].global_position
-			var candidates: Array = []
-			for o in world_objects:
-				if o.object_type == WorldObject.ObjectType.TREE:
-					candidates.append(o)
-			candidates.sort_custom(func(a, b):
-				return (a as Node2D).global_position.distance_squared_to(cpos) \
-					< (b as Node2D).global_position.distance_squared_to(cpos))
-			var made := 0
-			for o in candidates:
-				if made >= want:
-					break
-				var before := job_manager.get_job_count()
-				_create_harvest_job(o)
-				if job_manager.get_job_count() > before:
-					made += 1
-					designated_harvest_cells.append((o as WorldObject).cell)
-					_remote_log("harvestnear ok " + str((o as WorldObject).cell))
-				else:
-					_remote_log("harvestnear SKIP (ulasilamaz) " + str((o as WorldObject).cell))
-			redraw_overlays()
-			_remote_log("harvestnear sonuc=%d/%d" % [made, want])
-		"move":
-			var idx := int(p[1])
-			if idx < colonists.size():
-				_manual_move(colonists[idx], Vector2i(int(p[2]), int(p[3])))
-				_remote_log("move kolonist[%d] -> %s,%s" % [idx, p[2], p[3]])
-		"pressui":
-			var btn := _find_ui_button(p[1])
-			if btn != null:
-				var b := btn as Button
-				# yeni gorunen chip'lerde layout bir frame sonra oturur;
-				# aksi halde rect (0,0)'a yiginir, YANLIS buton tiklenir.
-				if not b.is_visible_in_tree():
-					await get_tree().process_frame
-					await get_tree().process_frame
-				var rc := b.get_global_rect()
-				_push_ui_click(rc.get_center())
-				await get_tree().process_frame
-				_remote_log("UI tiklandi: %s rect=%s mode=%d hiz=%.0f secili=%s" % [
-					p[1], str(rc), input_mode, time_manager.get_time_scale(),
-					str(selected_building_id)])
-			else:
-				_remote_log("UI buton BULUNAMADI: " + p[1])
-		"shot":
-			_remote_shot(p[1])
-		"tileat":
-			var tc := Vector2i(int(p[1]), int(p[2]))
-			_remote_log("tile(%d,%d)=%d" % [tc.x, tc.y, world.get_cell_type(tc)])
-		"save":
-			save_game(p[1] if p.size() > 1 else "remote.json")
-		"load":
-			load_game(p[1] if p.size() > 1 else "remote.json")
-		"dump":
-			_dump_state()
-		_:
-			_remote_log("bilinmeyen komut: " + line)
-
-
-func _remote_shot(rel_path: String) -> void:
-	# Pencere arkada/minimize iken frame_post_draw askida kalabiliyor;
-	# bunun yerine senkron cizim zorla ve hemen kopyala.
-	RenderingServer.force_draw()
-	var img := get_viewport().get_texture().get_image()
-	if img != null and not img.is_empty():
-		img.save_png(_remote_dir + rel_path)
-		_remote_log("shot kaydedildi: " + rel_path)
-	else:
-		_remote_log("shot BASARISIZ: " + rel_path)
-
-
-func _dump_state() -> void:
-	var lines: Array[String] = []
-	lines.append("seed=%d mode=%d hiz=%.1f secili_bina=%s" % [
-		active_seed, input_mode, time_manager.get_time_scale(), str(selected_building_id)])
-	lines.append("stockpile=" + str(stockpile.inventory))
-	lines.append("jobs: pending=%d toplam=%d" % [job_manager.get_pending_count(), job_manager.get_job_count()])
-	for j in job_manager.get_pending_jobs():
-		lines.append("  is[P] tip=%d hedef=%s malzeme_bekler=%s" % [j.type, str(j.target_cell), str(j.needs_materials)])
-	for c in colonists:
-		if c.current_job != null:
-			lines.append("  is[I] %s -> tip=%d hedef=%s" % [
-				c.display_name, c.current_job.type, str(c.current_job.target_cell)])
-	for i in range(colonists.size()):
-		var c := colonists[i]
-		var jt := -1
-		if c.current_job != null:
-			jt = c.current_job.type
-		lines.append("kolonist[%d] %s pos=%s state=%d job_tip=%d tasiyor=%s wp=%d seg=%d" % [
-			i, c.display_name, str(c.global_position.round()), c.state, jt,
-			str(c.has_carried_item()), c._waypoints.size(), c._seg_index])
-	lines.append("kesim_isaretleri=%s" % str(designated_harvest_cells))
-	lines.append("insa_isaretleri=%s" % str(build_designation_cells))
-	var agac: Array[String] = []
-	var calı: Array[String] = []
-	for o in world_objects:
-		if o.object_type == WorldObject.ObjectType.TREE:
-			agac.append(str(o.cell))
-		elif o.object_type == WorldObject.ObjectType.BUSH:
-			calı.append(str(o.cell))
-	lines.append("agac_hucreleri=" + ",".join(agac))
-	lines.append("cali_hucreleri=" + ",".join(calı))
-	var f := FileAccess.open(_remote_dir + "state.txt", FileAccess.WRITE)
-	if f != null:
-		f.store_string("\n".join(lines))
-		f.close()
-		_remote_log("dump yazildi")
-
-
-## Ekrandaki GERCEK butona sentetik tiklama (GUI katmani uzerinden).
-func _find_ui_button(label: String) -> Button:
-	var target := label.to_lower()
-	var stack: Array[Node] = [mobile_hud]
-	while stack.size() > 0:
-		var n: Node = stack.pop_back()
-		for ch in n.get_children():
-			stack.append(ch)
-		if n is Button and ((n as Button).text.to_lower() == target
-				or (n as Button).name.to_lower() == target):
-			return n
-	return null
-
-
-func _push_ui_click(at_screen: Vector2) -> void:
-	var ev := InputEventMouseMotion.new()
-	ev.position = at_screen
-	get_viewport().push_input(ev)
-	var down := InputEventMouseButton.new()
-	down.button_index = MOUSE_BUTTON_LEFT
-	down.pressed = true
-	down.position = at_screen
-	get_viewport().push_input(down)
-	var up := InputEventMouseButton.new()
-	up.button_index = MOUSE_BUTTON_LEFT
-	up.pressed = false
-	up.position = at_screen
-	get_viewport().push_input(up)
+	dev_qa.write_log(msg)
 
 
 ## Depo icerigi paneli: her kaynak ayri satir, kaynak rengiyle.
