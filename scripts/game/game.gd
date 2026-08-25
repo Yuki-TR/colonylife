@@ -108,6 +108,7 @@ func _ready() -> void:
 	save_system = SaveSystem.new(self)
 	input_ctl = WorldInputController.new(self)
 	designation = DesignationController.new(self)
+	raid_director = RaidDirector.new(self)
 	_generate_world()
 	_spawn_colonists()
 
@@ -155,11 +156,27 @@ const MIGRATION_PERIOD := 90.0
 var _migration_timer: float = MIGRATION_PERIOD
 
 # FAZ 6: akin
-const RAID_FIRST := 240.0
-const RAID_PERIOD := 300.0
-var raid_active := false
-var _raid_timer: float = RAID_FIRST
-var raiders: Array[Raider] = []
+# B04: akin durumu + spawn/tepki dongusu RaidDirector'da; asagidakiler geriye
+# donuk facade (testler + SaveSystem ayni erisimi korur).
+const RAID_FIRST := RaidDirector.RAID_FIRST
+const RAID_PERIOD := RaidDirector.RAID_PERIOD
+var raid_director: RaidDirector = null
+var raid_active: bool:
+	get:
+		return raid_director != null and raid_director.raid_active
+	set(v):
+		if raid_director != null:
+			raid_director.raid_active = v
+var raiders: Array[Raider]:
+	get:
+		return raid_director.raiders
+	set(v):
+		raid_director.raiders = v
+var _raid_timer: float:
+	get:
+		return raid_director.timer
+	set(v):
+		raid_director.timer = v
 
 # FAZ 7: gun/gece
 const DAY_LENGTH := 240.0   # oyun-saniyesi (tam gun)
@@ -316,81 +333,24 @@ func _sky_color(t: float) -> Color:
 
 
 # === FAZ 6: AKIN ===
+# B04: implementasyon RaidDirector'da; facade imzalar korunur
+# (raid_test game._start_raid/_on_raider_died cagirmaya devam eder).
 
 func _start_raid() -> void:
-	if colonists.size() == 0:
-		return
-	raid_active = true
-	var count := 1 + int(colonists.size() / 4)
-	for i in range(count):
-		var cell := _edge_cell()
-		if cell.x < 0:
-			continue
-		var r := Raider.new()
-		r.game_time_scale_getter = func(): return time_manager.get_time_scale()
-		r.setup(world, cell)
-		add_child(r)
-		r.died.connect(_on_raider_died)
-		raiders.append(r)
-	if autosave_label != null:
-		autosave_label.text = "AKIN! %d dusman" % raiders.size()
-	_remote_log("RAID basladi: %d dusman" % raiders.size())
+	raid_director.start()
 
 
 func _on_raider_died(r: Raider) -> void:
-	raiders.erase(r)
+	raid_director.on_raider_died(r)
 
 
 func _now_sec() -> float:
 	return Time.get_ticks_msec() / 1000.0
 
 
-## Kac / savas kararlari (brave olanlar saldirir, digerleri kacar).
+## B04: kacis/savas kararlari RaidDirector'da.
 func _react_colonists_to_raid() -> void:
-	var now := _now_sec()
-	for c in colonists:
-		if not is_instance_valid(c) or c.is_dead():
-			continue
-		var nearest: Node2D = null
-		var nd := INF
-		for r in raiders:
-			if not is_instance_valid(r):
-				continue
-			var d := c.global_position.distance_squared_to(r.global_position)
-			if d < nd:
-				nd = d
-				nearest = r
-		if nearest == null:
-			continue
-		var dist := sqrt(nd)
-		if c.brave:
-			if c.state != Colonist.State.FIGHTING and c.current_job == null:
-				c.start_fighting(nearest)
-		elif dist < 200.0 and now > c.fleeing_until and c.state != Colonist.State.MOVING:
-			var flee := _flee_cell_for(c, nearest)
-			if flee.x >= 0:
-				c.move_to_cell(flee)
-				c.fleeing_until = now + 2.0
-
-
-## Tehlikeden en uzak yurunebilir hucre (yakin cevede).
-func _flee_cell_for(c: Colonist, threat: Node2D) -> Vector2i:
-	var from_c := world.world_to_cell(c.global_position)
-	var tcell := world.world_to_cell(threat.global_position)
-	var best := Vector2i(-1, -1)
-	var best_d := -1
-	for dx in range(-5, 6):
-		for dy in range(-5, 6):
-			var cand := from_c + Vector2i(dx, dy)
-			if not world.is_walkable(cand):
-				continue
-			var d := (cand.x - tcell.x) * (cand.x - tcell.x) \
-				+ (cand.y - tcell.y) * (cand.y - tcell.y)
-			var walk_d := absi(dx) + absi(dy)
-			if d > best_d and walk_d <= 7:
-				best_d = d
-				best = cand
-	return best
+	raid_director.react_colonists()
 
 
 func _on_colonist_died(c: Colonist) -> void:
@@ -949,25 +909,8 @@ func _physics_process(delta: float) -> void:
 		var mm: int = int(fmod(day_time * 24.0 * 60.0, 60.0))
 		clock_label.text = "Gun %d  %02d:%02d" % [day_count, hh, mm]
 
-	# FAZ 6: akin yonetmeni
-	if time_manager.get_time_scale() > 0.0:
-		if not raid_active:
-			_raid_timer -= delta * time_manager.get_time_scale()
-			if _raid_timer <= 0.0:
-				_start_raid()
-		else:
-			raiders = raiders.filter(func(r): return is_instance_valid(r) and r.hp > 0)
-			if raiders.size() == 0 or colonists.size() == 0:
-				raid_active = false
-				_raid_timer = RAID_PERIOD
-				for r in raiders:
-					if is_instance_valid(r):
-						r.queue_free()
-				raiders.clear()
-				if autosave_label != null and colonists.size() > 0:
-					autosave_label.text = "akin puskurtuldu!"
-			else:
-				_react_colonists_to_raid()
+	# FAZ 6: akin yonetmeni (B04: RaidDirector)
+	raid_director.tick(delta)
 
 	# uzaktan komut dosyasi yoklamasi (SIRALI: her satir bitmeden digeri baslamaz)
 	if _remote:
